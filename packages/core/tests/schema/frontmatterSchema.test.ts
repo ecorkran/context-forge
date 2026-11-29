@@ -47,7 +47,7 @@ describe('FRONTMATTER_SCHEMAS', () => {
   });
 
   it('squadron machine-artifact docTypes (#73) require only docType and dateCreated', () => {
-    for (const docType of ['review-resolution', 'gate-evidence', 'devlog']) {
+    for (const docType of ['gate-evidence', 'devlog']) {
       const schema = FRONTMATTER_SCHEMAS[docType];
       expect(schema, `${docType} missing from FRONTMATTER_SCHEMAS`).toBeDefined();
       expect(Object.keys(schema.fields).sort()).toEqual(['dateCreated', 'docType']);
@@ -326,20 +326,6 @@ describe('validateFrontmatter', () => {
 });
 
 describe('validateFrontmatter — squadron machine-artifact docTypes (#73)', () => {
-  it('review-resolution missing dateCreated produces a finding', () => {
-    const findings = validateFrontmatter('/test.md', { docType: 'review-resolution' });
-    expect(findings).toHaveLength(1);
-    expect(findings[0].description).toContain("'dateCreated'");
-  });
-
-  it('review-resolution with docType and dateCreated, no dateUpdated or status, validates clean', () => {
-    const findings = validateFrontmatter('/test.md', {
-      docType: 'review-resolution',
-      dateCreated: '20260809',
-    });
-    expect(findings).toHaveLength(0);
-  });
-
   it('gate-evidence missing dateCreated produces a finding', () => {
     const findings = validateFrontmatter('/test.md', { docType: 'gate-evidence' });
     expect(findings).toHaveLength(1);

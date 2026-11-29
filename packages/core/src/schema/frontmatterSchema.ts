@@ -127,12 +127,6 @@ export const FRONTMATTER_SCHEMAS: Record<string, DocTypeSchema> = {
   // edit occurred after creation, and requiring the field would make the
   // existing backfill (below) manufacture a false claim by copying
   // dateCreated into it. Do not "fix" this by adding dateUpdated here.
-  'review-resolution': {
-    fields: {
-      docType: { required: true, values: ['review-resolution'] },
-      dateCreated: { required: true },
-    },
-  },
   'gate-evidence': {
     fields: {
       docType: { required: true, values: ['gate-evidence'] },
