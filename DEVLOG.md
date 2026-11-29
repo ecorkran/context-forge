@@ -14,6 +14,14 @@ Tags noted as `Tags: @scope/pkg@version` when versions are bumped.
 
 ---
 
+## 20261129
+
+### Release 0.19.29
+
+- **Contents:** ai-project-guide v0.22.22; `review-resolution` docType removed from the frontmatter schema and the two resolution files deleted (squadron dropped `sq review resolve`)
+
+Tags: @context-forge/core@0.19.29, @context-forge/cli@0.19.29, @context-forge/mcp@0.19.29, @context-forge/context-forge@0.19.29
+
 ## 20261114
 
 ### Release 0.19.28

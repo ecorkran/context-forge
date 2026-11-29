@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.29] - 20261129
+
+### Changed
+- Guide updated to v0.22.22.
+
+### Removed
+- The `review-resolution` document type is no longer in the frontmatter schema; squadron stopped writing review resolution files. Existing files of that type still pass `cf check`, since unknown document types are not validated.
+
 ## [0.19.28] - 20261114
 
 ### Added
