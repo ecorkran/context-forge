@@ -1,5 +1,11 @@
 import { Command } from 'commander';
-import { ConfigManager, FileProjectStore, createContextPipeline, embedReferencedFiles } from '@context-forge/core/node';
+import {
+  ConfigManager,
+  FileProjectStore,
+  createContextPipeline,
+  embedReferencedFiles,
+  evaluateBuildGate,
+} from '@context-forge/core/node';
 import type { ProjectData } from '@context-forge/core';
 import { resolvePhaseValue } from '@context-forge/core';
 import { resolveProject } from '@context-forge/core';
@@ -21,6 +27,33 @@ interface BuildOpts {
   additional?: string;
   json?: boolean;
   embed?: boolean;
+  skipReviewGate?: boolean;
+}
+
+const SKIP_REVIEW_GATE_FLAG = '--skip-review-gate';
+
+/**
+ * Refuses to build a gated phase (5, 6) whose previous review is missing or below
+ * threshold (squadron #405). The override is explicit and always announced on stderr.
+ */
+async function enforceReviewGate(project: ProjectData, skip: boolean): Promise<void> {
+  const projectPath = project.projectPath!;
+  const blocked = await evaluateBuildGate(
+    projectPath,
+    project.developmentPhase,
+    project.fileSlice,
+    new ConfigManager(projectPath),
+  );
+  if (!blocked) return;
+  if (skip) {
+    process.stderr.write(`Review gate skipped by ${SKIP_REVIEW_GATE_FLAG}: ${blocked.rationale}\n`);
+    return;
+  }
+  throw new UserError(
+    `Cannot build ${project.developmentPhase}: ${blocked.rationale}`,
+    'REVIEW_GATE_BLOCKED',
+    `Run the ${blocked.reviewType} review first. Only the Project Manager may override with ${SKIP_REVIEW_GATE_FLAG}.`,
+  );
 }
 
 export function registerBuildCommand(program: Command): void {
@@ -36,7 +69,8 @@ export function registerBuildCommand(program: Command): void {
     .option('--it <type>', 'Shorthand for --instruction-type')
     .option('--tasks <tasks>', 'Override task file name')
     .option('--additional <text>', 'Additional instructions to append')
-    .option('--embed', 'Inline referenced file contents for models without file-read access');
+    .option('--embed', 'Inline referenced file contents for models without file-read access')
+    .option(SKIP_REVIEW_GATE_FLAG, "Build even when the previous phase's review is missing or failed (PM override)");
   withJsonOption(buildCmd);
   buildCmd.action(async (opts: BuildOpts) => {
       try {
@@ -76,6 +110,8 @@ export function registerBuildCommand(program: Command): void {
         const instructionTypeOverride = opts.instructionType ?? opts.it;
         if (instructionTypeOverride) workingCopy.instruction = instructionTypeOverride;
         if (opts.tasks) workingCopy.fileTasks = opts.tasks;
+
+        await enforceReviewGate(workingCopy, opts.skipReviewGate === true);
 
         // The guide must be readable before the pipeline reads it: a fresh
         // clone leaves the submodule uninitialized (#80).

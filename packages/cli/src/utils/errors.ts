@@ -7,7 +7,8 @@ export type ErrorCode =
   | 'MISSING_CONFIG'
   | 'ARTIFACT_NOT_FOUND'
   | 'READ_ONLY'
-  | 'ALREADY_EXISTS';
+  | 'ALREADY_EXISTS'
+  | 'REVIEW_GATE_BLOCKED';
 
 /**
  * User-facing error — printed without stack trace.

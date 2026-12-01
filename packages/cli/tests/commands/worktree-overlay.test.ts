@@ -14,6 +14,7 @@ const mockResolveArtifactPath = vi.fn();
 
 vi.mock('@context-forge/core/node', () => ({
   checkGuideMinimum: vi.fn().mockResolvedValue(null),
+  evaluateBuildGate: vi.fn().mockResolvedValue(null),
   upstreamLag: vi.fn().mockResolvedValue(null),
   formatUpstreamLagWarning: vi.fn(),
   FileProjectStore: vi.fn().mockImplementation(() => ({

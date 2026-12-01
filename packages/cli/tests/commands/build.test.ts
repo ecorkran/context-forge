@@ -6,6 +6,7 @@ const mockGetAll = vi.fn();
 const mockGetById = vi.fn();
 const mockGenerateContextFromProject = vi.fn();
 const mockCheckGuideMinimum = vi.fn();
+const mockEvaluateBuildGate = vi.fn();
 
 vi.mock('@context-forge/core/node', () => ({
   FileProjectStore: vi.fn().mockImplementation(() => ({
@@ -19,6 +20,7 @@ vi.mock('@context-forge/core/node', () => ({
   })),
 
   checkGuideMinimum: (...args: unknown[]) => mockCheckGuideMinimum(...args),
+  evaluateBuildGate: (...args: unknown[]) => mockEvaluateBuildGate(...args),
   createContextPipeline: vi.fn().mockImplementation(() => ({
     integrator: { generateContextFromProject: mockGenerateContextFromProject },
   })),
@@ -51,6 +53,7 @@ describe('cf build', () => {
     vi.clearAllMocks();
     mockGetAll.mockResolvedValue([sampleProject]);
     mockCheckGuideMinimum.mockResolvedValue(null);
+    mockEvaluateBuildGate.mockResolvedValue(null);
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -267,5 +270,40 @@ describe('cf build', () => {
     expect(projectArg.instruction).toBe('maintenance');
     // But store.getById was only called once (no update call pattern)
     expect(mockGetById).toHaveBeenCalledTimes(1);
+  });
+
+  describe('review gate (squadron #405)', () => {
+    const blocked = {
+      status: 'pending-review',
+      reviewType: 'slice',
+      rationale: 'Slice 100 requires a slice review before proceeding — no review artifact found.',
+    };
+
+    beforeEach(() => {
+      mockGetById.mockResolvedValue(sampleProject);
+      mockGenerateContextFromProject.mockResolvedValue('context');
+    });
+
+    it('checks the gate with the overridden phase and slice', async () => {
+      await createProgram().parseAsync(['node', 'cf', 'build', '--project', 'proj_001', '--phase', '5', '--slice', '191-slice.x']);
+      expect(mockEvaluateBuildGate).toHaveBeenCalledWith('/tmp/test', 'Phase 5: Task Breakdown', '191-slice.x', expect.anything());
+    });
+
+    it('refuses to build and generates no prompt when the gate blocks', async () => {
+      mockEvaluateBuildGate.mockResolvedValue(blocked);
+      await createProgram().parseAsync(['node', 'cf', 'build', '--project', 'proj_001', '--phase', '5']);
+      expect(process.exit).toHaveBeenCalledWith(1);
+      expect(mockGenerateContextFromProject).not.toHaveBeenCalled();
+      const printed = vi.mocked(console.error).mock.calls.flat().join('\n');
+      expect(printed).toContain(blocked.rationale);
+    });
+
+    it('--skip-review-gate builds anyway and announces the skip on stderr', async () => {
+      mockEvaluateBuildGate.mockResolvedValue(blocked);
+      await createProgram().parseAsync(['node', 'cf', 'build', '--project', 'proj_001', '--phase', '5', '--skip-review-gate']);
+      expect(mockGenerateContextFromProject).toHaveBeenCalled();
+      const stderr = vi.mocked(process.stderr.write).mock.calls.map((c) => String(c[0])).join('');
+      expect(stderr).toContain('Review gate skipped by --skip-review-gate');
+    });
   });
 });
