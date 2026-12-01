@@ -230,10 +230,26 @@ export interface WeakPart {
   evidence: string;
 }
 
-/** Every review part cleared. weakParts lists parts that cleared on weak provenance. */
+/** Review frontmatter key: the PM accepted this review despite its verdict (squadron #404). Value is a YYYYMMDD date. */
+export const PM_ACCEPTED_KEY = 'pmAccepted';
+
+/** A review part whose verdict fell short but which the PM accepted. */
+export interface AcceptedPart {
+  /** Relative path (from projectPath) to the review part */
+  path: string;
+  verdict: Verdict;
+  /** The pmAccepted value as written */
+  acceptedOn: string;
+}
+
+/**
+ * Every review part cleared. weakParts lists parts that cleared on weak provenance;
+ * acceptedParts lists parts that cleared only because the PM accepted them.
+ */
 export interface GateClearance {
   status: 'clears';
   weakParts: WeakPart[];
+  acceptedParts: AcceptedPart[];
 }
 
 /** Outcome of evaluating one boundary while gating is on. */
@@ -342,6 +358,7 @@ export async function evaluateReviewGate(
   const threshold = gate.thresholdFor(boundary);
   const reviewPaths = docs.reviewParts.length > 0 ? docs.reviewParts : [docs.review];
   const weakParts: WeakPart[] = [];
+  const acceptedParts: AcceptedPart[] = [];
   for (const reviewPath of reviewPaths) {
     const frontmatter = await parseFrontmatter(join(projectPath, reviewPath));
     const verdict = normalizeVerdict(frontmatter.data.verdict);
@@ -350,6 +367,11 @@ export async function evaluateReviewGate(
     const effective = isWeakPass ? standInVerdict(gate.weakPassAs) : verdict;
     if (evaluateVerdict(effective, threshold, gate.unknownAs) === 'clears') {
       if (isWeakPass) weakParts.push({ path: reviewPath, evidence });
+      continue;
+    }
+    const acceptedOn = frontmatter.data[PM_ACCEPTED_KEY]?.trim();
+    if (acceptedOn) {
+      acceptedParts.push({ path: reviewPath, verdict, acceptedOn });
       continue;
     }
 
@@ -363,7 +385,7 @@ export async function evaluateReviewGate(
       artifactPath: reviewPath,
     };
   }
-  return { status: 'clears', weakParts };
+  return { status: 'clears', weakParts, acceptedParts };
 }
 
 /**

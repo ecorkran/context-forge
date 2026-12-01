@@ -189,7 +189,7 @@ describe('evaluateReviewGate', () => {
   it('returns clears with no weak parts when the verdict clears the threshold', async () => {
     const config = makeStubConfig(BASE_VALUES);
     const result = await evaluateReviewGate(PROJECT_ROOT, 401, 'preAdvance', config);
-    expect(result).toEqual({ status: 'clears', weakParts: [] });
+    expect(result).toEqual({ status: 'clears', weakParts: [], acceptedParts: [] });
   });
 
   it('accepts a pre-resolved ResolvedGate and skips re-reading config', async () => {
@@ -228,7 +228,7 @@ describe('evaluateReviewGate', () => {
     it('clears when every part passes', async () => {
       const root = makeRoot(['PASS', 'PASS', 'PASS']);
       const result = await evaluateReviewGate(root, 950, 'preImplementation', makeStubConfig(BASE_VALUES));
-      expect(result).toEqual({ status: 'clears', weakParts: [] });
+      expect(result).toEqual({ status: 'clears', weakParts: [], acceptedParts: [] });
     });
 
     it('treats a part with no verdict as UNKNOWN through unknownAs', async () => {
@@ -236,7 +236,7 @@ describe('evaluateReviewGate', () => {
       const strict = makeStubConfig({ ...BASE_VALUES, 'workflow.review_unknown_as': 'fail' });
       const lenient = makeStubConfig({ ...BASE_VALUES, 'workflow.review_unknown_as': 'pass' });
       expect((await evaluateReviewGate(root, 950, 'preImplementation', strict))?.status).toBe('review-failed');
-      expect(await evaluateReviewGate(root, 950, 'preImplementation', lenient)).toEqual({ status: 'clears', weakParts: [] });
+      expect(await evaluateReviewGate(root, 950, 'preImplementation', lenient)).toEqual({ status: 'clears', weakParts: [], acceptedParts: [] });
     });
   });
 
@@ -401,7 +401,7 @@ describe('evaluateExemption', () => {
 describe('isBlockingGate', () => {
   it('is true only for pending-review and review-failed', () => {
     expect(isBlockingGate(null)).toBe(false);
-    expect(isBlockingGate({ status: 'clears', weakParts: [] })).toBe(false);
+    expect(isBlockingGate({ status: 'clears', weakParts: [], acceptedParts: [] })).toBe(false);
     expect(isBlockingGate({ status: 'exempt', reason: EXEMPT_REASON.ReviewNone, rationale: '' })).toBe(false);
     expect(isBlockingGate({ status: 'pending-review', reviewType: 'code', rationale: '' })).toBe(true);
     expect(isBlockingGate({ status: 'review-failed', reviewType: 'code', rationale: '' })).toBe(true);

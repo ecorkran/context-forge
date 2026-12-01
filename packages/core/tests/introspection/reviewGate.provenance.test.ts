@@ -64,6 +64,7 @@ describe('evaluateReviewGate — weak-provenance PASS (slice 928)', () => {
     expect(await gate(root)).toEqual({
       status: 'clears',
       weakParts: [{ path: paths[0], evidence: 'derived from finding severities' }],
+      acceptedParts: [],
     });
   });
 
@@ -88,7 +89,7 @@ describe('evaluateReviewGate — weak-provenance PASS (slice 928)', () => {
   it('4: concerns + threshold concerns → derived PASS clears', async () => {
     const { root, paths } = makeProject([{ verdict: 'PASS', provenance: DERIVED }]);
     const result = await gate(root, { [WEAK_PASS_KEY]: 'concerns', 'workflow.review_threshold': 'concerns' });
-    expect(result).toEqual({ status: 'clears', weakParts: [expect.objectContaining({ path: paths[0] })] });
+    expect(result).toEqual({ status: 'clears', weakParts: [expect.objectContaining({ path: paths[0] })], acceptedParts: [] });
   });
 
   it('5: fail → derived PASS blocks at both thresholds', async () => {
@@ -102,14 +103,14 @@ describe('evaluateReviewGate — weak-provenance PASS (slice 928)', () => {
   it('6: stated, absent, and recoveryTurn: false are never weak', async () => {
     for (const provenance of [['verdictSource: stated'], [], ['recoveryTurn: false']]) {
       const { root } = makeProject([{ verdict: 'PASS', provenance }]);
-      expect(await gate(root, { [WEAK_PASS_KEY]: 'fail' })).toEqual({ status: 'clears', weakParts: [] });
+      expect(await gate(root, { [WEAK_PASS_KEY]: 'fail' })).toEqual({ status: 'clears', weakParts: [], acceptedParts: [] });
     }
   });
 
   it('6: unrecognized values are weak and never throw', async () => {
     for (const provenance of [['verdictSource: garbage'], ['recoveryTurn: yes']]) {
       const { root, paths } = makeProject([{ verdict: 'PASS', provenance }]);
-      expect(await gate(root)).toEqual({ status: 'clears', weakParts: [expect.objectContaining({ path: paths[0] })] });
+      expect(await gate(root)).toEqual({ status: 'clears', weakParts: [expect.objectContaining({ path: paths[0] })], acceptedParts: [] });
       expect(asBlocking(await gate(root, { [WEAK_PASS_KEY]: 'fail' })).status).toBe('review-failed');
     }
   });
@@ -141,7 +142,7 @@ describe('evaluateReviewGate — weak-provenance PASS (slice 928)', () => {
       { verdict: 'PASS', provenance: ['verdictSource: stated'] },
       { verdict: 'PASS', provenance: DERIVED },
     ]);
-    expect(await gate(root)).toEqual({ status: 'clears', weakParts: [expect.objectContaining({ path: paths[1] })] });
+    expect(await gate(root)).toEqual({ status: 'clears', weakParts: [expect.objectContaining({ path: paths[1] })], acceptedParts: [] });
   });
 });
 

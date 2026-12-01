@@ -37,6 +37,8 @@ import {
   type GateResult,
   type ExemptReason,
   type WeakPart,
+  type AcceptedPart,
+  PM_ACCEPTED_KEY,
   isBlockingGate,
   EXEMPT_NOTE,
   EXEMPT_REASON,
@@ -765,6 +767,7 @@ export class ConsistencyChecker {
         exemptReason = result.reason;
       } else if (result?.status === 'clears' && inFlight) {
         findings.push(...this.buildWeakClearFindings(result.weakParts, projectPath));
+        findings.push(...this.buildAcceptedFindings(result.acceptedParts, projectPath));
       }
       if (!isBlockingGate(result)) continue;
 
@@ -799,6 +802,18 @@ export class ConsistencyChecker {
       location: join(projectPath, part.path),
       description: `Review ${part.path} cleared on weak provenance (${part.evidence}). Set ${WEAK_PASS_KEY} to block such verdicts.`,
       suggestedFix: `Rerun the review for a stated verdict, or set ${WEAK_PASS_KEY} to concerns or fail`,
+      fixable: false,
+    }));
+  }
+
+  /** One info finding per review part that cleared only on the PM's acceptance, so it never reads as a pass. */
+  private buildAcceptedFindings(acceptedParts: AcceptedPart[], projectPath: string): ConsistencyFinding[] {
+    return acceptedParts.map((part) => ({
+      rule: 'review-gate',
+      severity: 'info',
+      location: join(projectPath, part.path),
+      description: `Review ${part.path} has verdict ${part.verdict} but was accepted by the PM on ${part.acceptedOn} (${PM_ACCEPTED_KEY}); the gate treats it as cleared.`,
+      suggestedFix: `Remove ${PM_ACCEPTED_KEY} from the review to block on its verdict again`,
       fixable: false,
     }));
   }

@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { describe, it, expect } from 'vitest';
 import { evaluateBuildGate } from '../../src/introspection/buildGate.js';
+import { evaluateReviewGate } from '../../src/introspection/reviewGate.js';
 import { makeStubConfig } from '../helpers/stubConfig.js';
 
 const GATE_ON = {
@@ -30,11 +31,11 @@ function makeRoot(): string {
   return root;
 }
 
-function writeReview(root: string, type: string, verdict: string): void {
+function writeReview(root: string, type: string, verdict: string, extra = ''): void {
   mkdirSync(join(root, 'project-documents', 'user', 'reviews'), { recursive: true });
   writeFileSync(
     join(root, 'project-documents', 'user', 'reviews', `191-review.${type}.feature.md`),
-    `---\ndocType: review\nverdict: ${verdict}\nverdictSource: stated\n---\n\n# Review\n`,
+    `---\ndocType: review\nverdict: ${verdict}\nverdictSource: stated\n${extra}---\n\n# Review\n`,
   );
 }
 
@@ -81,5 +82,30 @@ describe('evaluateBuildGate', () => {
   it('throws when a gated phase has no readable slice index', async () => {
     const root = makeRoot();
     await expect(evaluateBuildGate(root, '5', undefined, makeStubConfig(GATE_ON))).rejects.toThrow(/no slice index/);
+  });
+
+  describe('pmAccepted (squadron #404)', () => {
+    it('lets Phase 6 through on a FAIL tasks review the PM accepted', async () => {
+      const root = makeRoot();
+      writeReview(root, 'tasks', 'FAIL', 'pmAccepted: 20261201\n');
+      expect(await evaluateBuildGate(root, '6', SLICE, makeStubConfig(GATE_ON))).toBeNull();
+    });
+
+    it('reports the accepted part separately, never as a plain pass', async () => {
+      const root = makeRoot();
+      writeReview(root, 'tasks', 'FAIL', 'pmAccepted: 20261201\n');
+      const result = await evaluateReviewGate(root, 191, 'preImplementation', makeStubConfig(GATE_ON));
+      expect(result).toEqual({
+        status: 'clears',
+        weakParts: [],
+        acceptedParts: [{ path: 'project-documents/user/reviews/191-review.tasks.feature.md', verdict: 'FAIL', acceptedOn: '20261201' }],
+      });
+    });
+
+    it('still blocks a FAIL review with an empty pmAccepted', async () => {
+      const root = makeRoot();
+      writeReview(root, 'tasks', 'FAIL', 'pmAccepted: \n');
+      expect((await evaluateBuildGate(root, '6', SLICE, makeStubConfig(GATE_ON)))?.status).toBe('review-failed');
+    });
   });
 });
