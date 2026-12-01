@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.31] - 20261201
+
 ### Removed
 - `cf build --skip-review-gate`. To get past the review gate, run the review, or have the Project Manager waive it in a file: `pmAccepted` on a review that fell short, or `cf check --set-review-none <index>` for a slice that gets no review.
 
