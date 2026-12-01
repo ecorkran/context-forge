@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.30] - 20261201
+
+### Changed
+- `cf build` refuses Phase 5 or 6 when the slice or tasks review is missing or below threshold, while `workflow.review_enabled` is on. Exits 1 with code `REVIEW_GATE_BLOCKED`. `--skip-review-gate` overrides and says so on stderr (squadron #405).
+
+### Added
+- A review whose verdict falls short clears its gate when its frontmatter has `pmAccepted: YYYYMMDD`. `cf check` reports it as accepted, not passed (squadron #404).
+
 ## [0.19.29] - 20261129
 
 ### Changed

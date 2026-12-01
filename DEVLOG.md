@@ -14,6 +14,14 @@ Tags noted as `Tags: @scope/pkg@version` when versions are bumped.
 
 ---
 
+## 20261201
+
+### Release 0.19.30
+
+- **Contents:** `cf build` review gate for Phases 5 and 6 with `--skip-review-gate` (squadron #405); `pmAccepted` review marker (squadron #404)
+
+Tags: @context-forge/core@0.19.30, @context-forge/cli@0.19.30, @context-forge/mcp@0.19.30, @context-forge/context-forge@0.19.30
+
 ## 20261129
 
 ### Release 0.19.29
