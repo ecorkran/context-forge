@@ -298,12 +298,19 @@ describe('cf build', () => {
       expect(printed).toContain(blocked.rationale);
     });
 
-    it('--skip-review-gate builds anyway and announces the skip on stderr', async () => {
+    it('has no override: --skip-review-gate is rejected and nothing is built', async () => {
       mockEvaluateBuildGate.mockResolvedValue(blocked);
-      await createProgram().parseAsync(['node', 'cf', 'build', '--project', 'proj_001', '--phase', '5', '--skip-review-gate']);
-      expect(mockGenerateContextFromProject).toHaveBeenCalled();
-      const stderr = vi.mocked(process.stderr.write).mock.calls.map((c) => String(c[0])).join('');
-      expect(stderr).toContain('Review gate skipped by --skip-review-gate');
+      await expect(
+        createProgram().parseAsync(['node', 'cf', 'build', '--project', 'proj_001', '--phase', '5', '--skip-review-gate']),
+      ).rejects.toThrow(/unknown option/);
+      expect(mockGenerateContextFromProject).not.toHaveBeenCalled();
+    });
+
+    it('hints at running the review and names the PM as the only one who can waive it', async () => {
+      mockEvaluateBuildGate.mockResolvedValue(blocked);
+      await createProgram().parseAsync(['node', 'cf', 'build', '--project', 'proj_001', '--phase', '5']);
+      const printed = vi.mocked(console.error).mock.calls.flat().join('\n');
+      expect(printed).toContain('Run the slice review first. Only the Project Manager can waive it.');
     });
   });
 });
