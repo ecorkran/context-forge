@@ -12,6 +12,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.29] - 2026-12-07
+
+### Changed
+- General rules gain "What an Instruction Covers", the one statement of where named work ends. Named work includes its review, real fixes, check-offs and commit; a pipeline the Project Manager started covers all its phases; a short reply approves only what was asked; the next phase is never implied. LLM spend, live tests and pipeline runs are pre-authorized only inside named work.
+- Agents run the review of what they produced, code review included, unless a pipeline is running the work. This reverses the earlier rule that agents never start reviews. Merging still has to be named or covered by a pipeline.
+- Phase Approval: naming a phase is its approval. Delegated phase approval and the "Project Manager approves" completion items are removed from the phase guides.
+- The `autonomous` and `cautious` permissiveness fragments follow the same rule; `cautious` no longer stops at phase boundaries.
+- Phase 6 prompt: a failing test, an uncovered design detail or a failed walkthrough step is fixed or decided and noted, not taken to the Project Manager, matching the `BLOCKED:` rules.
+
+## [0.22.28] - 2026-12-01
+
+### Fixed
+- `setup-ci` release skill template: new step before tagging deletes the previous release's tag, locally and on the remote, when its CI failed and the registry does not have that version. A published version keeps its tag. Only generated for projects with a publish target. Requested by amoeba on the Project Manager's behalf.
+
 ## [0.22.27] - 2026-11-30
 
 ### Changed
