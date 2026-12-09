@@ -57,7 +57,7 @@ For a patch, state the chosen version in one line and proceed.
 ```
 git tag -a vX.Y.Z -m "vX.Y.Z"
 git push
-git push --tags
+git push origin vX.Y.Z
 ```
 
 The tag must point at HEAD, or pnpm's git checks block the publish. If a fix lands after tagging, move it with `git tag -f -a vX.Y.Z -m "vX.Y.Z"` and `git push -f origin vX.Y.Z`.
