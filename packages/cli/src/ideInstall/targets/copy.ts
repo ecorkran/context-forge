@@ -60,11 +60,14 @@ export function copySkills(ctx: InstallContext, sourceDir: string, targetDir: st
       ctx.out.status('yellow', `⚠️  Skipping empty skill directory: ${name}`);
       continue;
     }
+    let leftAlone = 0;
     for (const rel of regularFiles(skillDir)) {
       const dest = path.join(targetDir, name, rel);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      ctx.manifest.installFile(fs.readFileSync(path.join(skillDir, rel)), dest);
+      if (!ctx.manifest.installFile(fs.readFileSync(path.join(skillDir, rel)), dest)) leftAlone++;
     }
+    // installFile already said why each file was left; the skill is not reported as copied.
+    if (leftAlone > 0) continue;
     ctx.out.status('green', `✅ Copied skill: ${name}`);
     copied++;
   }

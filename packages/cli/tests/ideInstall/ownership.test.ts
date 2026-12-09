@@ -21,7 +21,8 @@ const ANALYZE_SKILL = path.join(FIXTURE_DATA, 'analyze-SKILL.md');
 const MANIFEST = '.context-forge/claude.manifest';
 const SCOPED_A = '.claude/rules/scoped-a.md';
 const SCOPED_B = '.claude/rules/scoped-b.md';
-const LEGACY_SKILL = '.claude/skills/analyze/SKILL.md';
+const SKILL_A = '.claude/skills/skill-a/SKILL.md';
+const LEGACY_SKILL ='.claude/skills/analyze/SKILL.md';
 
 let tmp: string;
 beforeEach(() => {
@@ -84,6 +85,16 @@ describe('ownership', () => {
     // The original manifest line is carried over, so the path stays guide-owned.
     expect(read(project, MANIFEST)).toBe(manifestBefore);
     await assertSnapshot('test_ownership_edited_kept', snapshot(project, [first, second]));
+  });
+
+  it('test_ownership_kept_skill_not_reported_copied', () => {
+    const { project, guide } = installed();
+    writeFiles(project, { [SKILL_A]: 'edited after install\n' });
+    const second = run(guide, project, ['claude']);
+    expect(read(project, SKILL_A)).toBe('edited after install\n');
+    expect(second.stdout).toContain(`Kept ${SKILL_A}`);
+    expect(second.stdout).not.toContain('Copied skill: skill-a');
+    expect(second.stdout).not.toContain('Copied 1 skill(s)');
   });
 
   it('test_ownership_dropped_rule_removed', async () => {

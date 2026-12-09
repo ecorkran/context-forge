@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `cf setup-ide` no longer reports "Copied skill" for a skill whose files it skipped or kept.
+
 ## [0.19.31] - 20261201
 
 ### Removed
