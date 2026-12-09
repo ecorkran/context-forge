@@ -2,7 +2,7 @@
 docType: devlog
 project: context-forge
 dateCreated: 20260131
-dateUpdated: 20261107
+dateUpdated: 20261209
 ---
 
 # Development Log
@@ -13,6 +13,14 @@ Format: `## YYYY-MM-DD` followed by brief notes (1-3 lines per session).
 Tags noted as `Tags: @scope/pkg@version` when versions are bumped.
 
 ---
+
+## 20261209
+
+### Release 0.19.32
+
+- **Contents:** `cf setup-ide` no longer reports a skipped skill as copied; guide updated to v0.22.30 (prompt-audit fixes); release skill pushes only the release tag
+
+Tags: @context-forge/core@0.19.32, @context-forge/cli@0.19.32, @context-forge/mcp@0.19.32, @context-forge/context-forge@0.19.32
 
 ## 20261201
 
