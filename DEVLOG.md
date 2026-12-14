@@ -2,7 +2,7 @@
 docType: devlog
 project: context-forge
 dateCreated: 20260131
-dateUpdated: 20261209
+dateUpdated: 20261213
 ---
 
 # Development Log
@@ -13,6 +13,14 @@ Format: `## YYYY-MM-DD` followed by brief notes (1-3 lines per session).
 Tags noted as `Tags: @scope/pkg@version` when versions are bumped.
 
 ---
+
+## 20261213
+
+### Release 0.19.33
+
+- **Contents:** fix for #149: adoption check excludes test code from the line count and treats a young repo (under 10 commits, under 14 days) as greenfield; `firstCommitAt` added to the history fact; brownfield notice points to `sq onboard`.
+
+Tags: @context-forge/core@0.19.33, @context-forge/cli@0.19.33, @context-forge/mcp@0.19.33, @context-forge/context-forge@0.19.33
 
 ## 20261209
 

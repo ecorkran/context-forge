@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.33] - 20261213
+
+### Fixed
+- The adoption check no longer calls a new project brownfield: test code is left out of the 2000-line count, and a repo with fewer than 10 commits, all from the last 14 days, stays greenfield. `cf detect` reports `firstCommitAt`, and the brownfield notice now says to run `sq onboard` (#149).
+
 ## [0.19.32] - 20261209
 
 ### Fixed
