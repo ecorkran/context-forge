@@ -7,6 +7,7 @@ import {
   MAX_SOURCE_FILE_BYTES,
   MAX_WALK_ENTRIES,
   SOURCE_EXTENSIONS,
+  TEST_DIRS,
   measureSourceVolume,
 } from '../../src/detection/sourceVolume.js';
 import { AdoptionError } from '../../src/adoption/contracts.js';
@@ -58,6 +59,32 @@ describe('measureSourceVolume', () => {
     it.each([...EXCLUDED_DIRS, '.git', '.hidden'])('does not count lines under %s/', async (dir) => {
       await put(`${dir}/deep/a.ts`, lines(10));
       expect(await measureSourceVolume(root)).toEqual({ files: 0, lines: 0, capped: false });
+    });
+
+    it.each(TEST_DIRS)('does not count test code under %s/', async (dir) => {
+      await put(`${dir}/unit/a.ts`, lines(10));
+      expect(await measureSourceVolume(root)).toEqual({ files: 0, lines: 0, capped: false });
+    });
+
+    it.each(['a.test.ts', 'a.spec.tsx', 'a_test.go', 'test_a.py', 'a_test.py', 'a_spec.rb'])(
+      'does not count the test file %s',
+      async (name) => {
+        await put(`src/${name}`, lines(10));
+        expect(await measureSourceVolume(root)).toEqual({ files: 0, lines: 0, capped: false });
+      },
+    );
+
+    it('counts source files whose names only contain "test" (#149)', async () => {
+      await put('src/testing.ts', lines(2));
+      await put('src/latest.py', lines(3));
+      expect(await measureSourceVolume(root)).toEqual({ files: 2, lines: 5, capped: false });
+    });
+
+    it('a new project with a test suite stays under the threshold (#149)', async () => {
+      // agent-triage: 1532 source lines, 785 test lines.
+      await put('src/app.py', lines(1532));
+      await put('tests/test_app.py', lines(785));
+      expect(await measureSourceVolume(root)).toEqual({ files: 1, lines: 1532, capped: false });
     });
 
     it('ignores project-documents even when it holds source files', async () => {

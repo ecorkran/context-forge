@@ -10,7 +10,7 @@ import { isEnoent } from '../detection/pathPresent.js';
 import { measureSourceVolume } from '../detection/sourceVolume.js';
 import { readAdoptionArtifacts, toRootRelative } from './adoptionInputs.js';
 import { outcomeLine, type SourceVolumeMeasurer } from './adoptionLines.js';
-import { decideOutcome, decideStage, type AdoptionOutcome } from './adoptionOutcome.js';
+import { decideOutcome, decideStage, isYoungHistory, type AdoptionOutcome } from './adoptionOutcome.js';
 import { legacyAdoptionStateNotice, readAdoptionOptOut } from './adoptionState.js';
 import { AdoptionError } from './contracts.js';
 import { DetectionError, type DetectionErrorCode, type ProjectDetection, type SourceFact } from './detectionReport.js';
@@ -65,6 +65,7 @@ export async function detectProject(
   const facts = await readAs('unreadable-planning', [AdoptionError], () => readPlanningFacts(root));
   const artifacts = await readAs('unreadable-planning', [AdoptionError], () => readAdoptionArtifacts(root, facts));
   const source = await measureSource(root, measure);
+  const history = await readHistory(root);
 
   const stage = decideStage({ optedOut: optOut.optedOut, facts });
   let outcome: AdoptionOutcome;
@@ -72,7 +73,8 @@ export async function detectProject(
     // The outcome depends on source volume, so an unmeasured walk can't be decided (D4).
     if (!source.measured) throw new DetectionError('source-unmeasurable', source.reason);
     const { lines, files, capped } = source;
-    outcome = decideOutcome({ stage, source: { lines, files, capped } });
+    const youngHistory = isYoungHistory(history, new Date());
+    outcome = decideOutcome({ stage, source: { lines, files, capped }, youngHistory });
   } else {
     outcome = stage;
   }
@@ -87,7 +89,7 @@ export async function detectProject(
     projectRoot: root,
     outcome,
     source,
-    history: await readHistory(root),
+    history,
     docs: presentPaths(root, DOC_PATHS),
     adrs: presentPaths(root, ADR_DIRS),
     ci: recognizeCi(root).matches.map((match) => toRootRelative(root, match)),

@@ -1,7 +1,14 @@
 // Adoption warnings for navigation (slice 269 D6): one line for an unadopted brownfield repo and
 // one for an incomplete adoption. Navigation never returns an adoption step.
+import { readHistory } from '../detection/history.js';
 import { measureSourceVolume, type SourceVolume } from '../detection/sourceVolume.js';
-import { decideOutcome, decideStage, type AdoptionOutcome, type AdoptionStage } from './adoptionOutcome.js';
+import {
+  decideOutcome,
+  decideStage,
+  isYoungHistory,
+  type AdoptionOutcome,
+  type AdoptionStage,
+} from './adoptionOutcome.js';
 import { legacyAdoptionStateNotice, readAdoptionOptOut } from './adoptionState.js';
 import { AdoptionError, OPT_OUT_COMMAND } from './contracts.js';
 import { readPlanningFacts } from './planningFacts.js';
@@ -11,7 +18,7 @@ const SQ_ONBOARD = 'sq onboard';
 
 export const BROWNFIELD_LINE =
   'This project has existing code and no planning artifacts. ' +
-  `Adopting an existing codebase arrives with ${SQ_ONBOARD}. ${OPT_OUT_SENTENCE}`;
+  `To adopt it, run ${SQ_ONBOARD}. ${OPT_OUT_SENTENCE}`;
 
 export const INCOMPLETE_ADOPTION_LINE =
   'A derived architecture exists, but no slice plan has retroactive entries, so adoption is incomplete. ' +
@@ -95,6 +102,7 @@ async function codeSignalLines(
     if (!(error instanceof AdoptionError)) throw error;
     return { warnings: [...warnings, inconclusiveDetectionLine(error.message)], skipFirstRun: false };
   }
-  const outcome = decideOutcome({ stage, source });
+  const youngHistory = isYoungHistory(await readHistory(projectPath), new Date());
+  const outcome = decideOutcome({ stage, source, youngHistory });
   return { warnings: withLine(warnings, outcomeLine(outcome)), skipFirstRun: false };
 }

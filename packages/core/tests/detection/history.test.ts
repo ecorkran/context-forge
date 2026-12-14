@@ -59,7 +59,31 @@ describe('readHistory', () => {
   it('counts commits in a full repo', async () => {
     initRepo(scratch);
     for (const n of ['1', '2', '3']) await commitFile(scratch, 'a.txt', n);
-    expect(await readHistory(scratch)).toEqual({ kind: 'known', commits: 3, shallow: false });
+    expect(await readHistory(scratch)).toEqual({
+      kind: 'known',
+      commits: 3,
+      shallow: false,
+      firstCommitAt: expect.any(String),
+    });
+  });
+
+  it('reports the oldest commit date touching the directory', async () => {
+    initRepo(scratch);
+    const commitAt = (date: string, n: string) => {
+      process.env.GIT_COMMITTER_DATE = date;
+      return commitFile(scratch, 'a.txt', n);
+    };
+    try {
+      await commitAt('2024-01-05T10:00:00+00:00', '1');
+      await commitAt('2025-06-01T10:00:00+00:00', '2');
+      await commitAt('2026-12-01T10:00:00+00:00', '3');
+    } finally {
+      delete process.env.GIT_COMMITTER_DATE;
+    }
+    const history = await readHistory(scratch);
+    expect(history.kind === 'known' && Date.parse(history.firstCommitAt ?? '')).toBe(
+      Date.parse('2024-01-05T10:00:00+00:00'),
+    );
   });
 
   it('reports a shallow clone', async () => {
@@ -69,7 +93,12 @@ describe('readHistory', () => {
     for (const n of ['1', '2', '3']) await commitFile(source, 'a.txt', n);
     const clone = join(scratch, 'clone');
     git(scratch, 'clone', '-q', '--depth', '1', `file://${source}`, clone);
-    expect(await readHistory(clone)).toEqual({ kind: 'known', commits: 1, shallow: true });
+    expect(await readHistory(clone)).toEqual({
+      kind: 'known',
+      commits: 1,
+      shallow: true,
+      firstCommitAt: expect.any(String),
+    });
   });
 
   it('scopes the count to the given subdirectory', async () => {
@@ -82,6 +111,7 @@ describe('readHistory', () => {
       kind: 'known',
       commits: 2,
       shallow: false,
+      firstCommitAt: expect.any(String),
     });
   });
 

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -64,6 +65,16 @@ async function detectionErrorOf(attempt: Promise<unknown>): Promise<DetectionErr
   throw new Error('expected a DetectionError, but the call succeeded');
 }
 
+function gitCommitAll(root: string): void {
+  const run = (...args: string[]) => {
+    const result = spawnSync('git', args, { cwd: root, encoding: 'utf-8' });
+    if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+  };
+  run('init', '-q');
+  run('-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', 'add', '-A');
+  run('-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'skeleton');
+}
+
 const failingWalk = () => Promise.reject(new AdoptionError(WALK_FAILURE));
 
 afterEach(() => {
@@ -100,6 +111,16 @@ describe('detectProject outcomes', () => {
     expect(result.outcome.kind).toBe('brownfield');
     expect(result.source).toMatchObject({ measured: true, capped: true });
     expect(result.notices).toEqual([BROWNFIELD_LINE]);
+  });
+
+  it('greenfield: a days-old repo over the line threshold is not brownfield (#149)', async () => {
+    const root = fixture({ sourceLines: BROWNFIELD_MIN_SOURCE_LINES });
+    gitCommitAll(root);
+    const result = await detectProject(root);
+    expect(result.outcome.kind).toBe('greenfield');
+    expect(result.source).toMatchObject({ measured: true, capped: true });
+    expect(result.history).toMatchObject({ kind: 'known', commits: 1, shallow: false });
+    expect(result.notices).toEqual([]);
   });
 
   it('greenfield: measured, not capped, no notice', async () => {

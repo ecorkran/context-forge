@@ -1,5 +1,5 @@
 // Source-volume fact (slice 261, D2): a bounded async walk that counts non-blank
-// source lines. It stops as soon as the brownfield threshold is reached, and fails
+// source lines, test code excluded. It stops as soon as the brownfield threshold is reached, and fails
 // loudly when the tree is too large to judge instead of guessing greenfield.
 import type { Dirent } from 'fs';
 import { lstat, readdir, readFile } from 'fs/promises';
@@ -27,6 +27,15 @@ export const EXCLUDED_DIRS: readonly string[] = [
   // cf's own footprint (guide, planning docs) must never tip a repo into brownfield.
   'project-documents',
 ];
+
+/**
+ * Test code is left out of the count (#149): a new project with a normal test suite crosses the
+ * threshold long before it is a codebase to adopt.
+ */
+export const TEST_DIRS: readonly string[] = ['test', 'tests', '__tests__', 'spec'];
+
+/** Test file names: `x.test.ts`, `x.spec.js`, `x_test.go`, `test_x.py`, `x_test.py`, `x_spec.rb`. */
+export const TEST_FILE_PATTERN = /\.(test|spec)\.[^.]+$|_(test|spec)\.[^.]+$|^test_[^.]*\.py$/i;
 
 /** Larger files are treated as generated or minified and skipped. */
 export const MAX_SOURCE_FILE_BYTES = 512 * 1024;
@@ -71,11 +80,11 @@ async function countSourceLines(path: string): Promise<number | null> {
 }
 
 function isSourceFile(name: string): boolean {
-  return SOURCE_EXTENSIONS.includes(extname(name).slice(1).toLowerCase());
+  return SOURCE_EXTENSIONS.includes(extname(name).slice(1).toLowerCase()) && !TEST_FILE_PATTERN.test(name);
 }
 
 function isWalkedDirectory(name: string): boolean {
-  return !name.startsWith('.') && !EXCLUDED_DIRS.includes(name);
+  return !name.startsWith('.') && !EXCLUDED_DIRS.includes(name) && !TEST_DIRS.includes(name);
 }
 
 async function walk(dir: string, tally: Tally): Promise<void> {

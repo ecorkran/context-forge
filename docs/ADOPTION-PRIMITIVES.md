@@ -3,7 +3,7 @@ docType: guide
 scope: adoption-primitives
 audience: [ai-agent-developers, project-managers]
 dateCreated: 20261026
-dateUpdated: 20261028
+dateUpdated: 20261213
 ---
 
 # Adoption Primitives
@@ -28,7 +28,9 @@ The report types live in `packages/core/src/adoption/detectionReport.ts`: `Detec
 - `reportVersion` goes up when a field is removed or renamed, a type changes, or an outcome value is added, removed or changes meaning. Adding a field is not breaking.
 - The `outcome` values are the kinds of `AdoptionOutcome`, mapped straight through.
 
-A brownfield directory with 2100 non-blank `.ts` lines, one commit and no planning artifacts reports:
+**Brownfield rule.** An unplanned directory is brownfield when it holds at least 2000 non-blank source lines, not counting test directories (`test`, `tests`, `__tests__`, `spec`) or test files, and its history is not young. A young history has fewer than 10 commits, the first under 14 days old; a shallow clone or unknown history is never young. The thresholds live in `packages/core/src/adoption/adoptionOutcome.ts`.
+
+A brownfield directory with 2100 non-blank `.ts` lines, 120 commits and no planning artifacts reports:
 
 ```json
 {
@@ -44,8 +46,9 @@ A brownfield directory with 2100 non-blank `.ts` lines, one commit and no planni
     },
     "history": {
       "known": true,
-      "commits": 1,
-      "shallow": false
+      "commits": 120,
+      "shallow": false,
+      "firstCommitAt": "2024-03-02T10:14:07+00:00"
     },
     "docs": [],
     "adrs": [],
@@ -58,7 +61,7 @@ A brownfield directory with 2100 non-blank `.ts` lines, one commit and no planni
     "existingStatePlan": null
   },
   "notices": [
-    "This project has existing code and no planning artifacts. Adopting an existing codebase arrives with sq onboard. To treat the project as new: cf config set adoption.state declined"
+    "This project has existing code and no planning artifacts. To adopt it, run sq onboard. To treat the project as new: cf config set adoption.state declined"
   ]
 }
 ```

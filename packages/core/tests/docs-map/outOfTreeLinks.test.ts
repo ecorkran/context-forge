@@ -89,6 +89,7 @@ describe('out-of-tree links (slice 267, D6)', () => {
         decideOutcome({
           stage: decideStage({ optedOut: false, facts: await readPlanningFacts(project) }),
           source: await measureSourceVolume(project),
+          youngHistory: false,
         }).kind;
       expect(await outcomeKind()).toBe('brownfield');
 

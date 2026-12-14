@@ -37,7 +37,7 @@ export type SourceFact =
   | { measured: false; reason: string };
 
 export type HistoryReportFact =
-  | { known: true; commits: number; shallow: boolean }
+  | { known: true; commits: number; shallow: boolean; firstCommitAt: string | null }
   | { known: false; reason: string };
 
 /** What `detectProject` returns: every fact, gathered on every call (D4). Paths are root-relative. */
@@ -75,7 +75,7 @@ export interface DetectionReport {
 /** `HistoryFact.kind` becomes a boolean so consumers don't need cf's type names (D3). */
 function toHistoryReportFact(history: HistoryFact): HistoryReportFact {
   return history.kind === 'known'
-    ? { known: true, commits: history.commits, shallow: history.shallow }
+    ? { known: true, commits: history.commits, shallow: history.shallow, firstCommitAt: history.firstCommitAt }
     : { known: false, reason: history.reason };
 }
 
