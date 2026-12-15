@@ -8,6 +8,7 @@ import { discoverAllDocuments } from '../schema/frontmatterFileValidator.js';
 import type { IArtifactIntrospector } from './interfaces.js';
 import { STATUS } from './types.js';
 import { normalizeStatus } from './parsers/statusNormalizer.js';
+import { isDeclaredInactive } from './statusDerivation.js';
 import type {
   ConsistencyFinding,
   ConsistencyCheckResult,
@@ -292,18 +293,28 @@ export class ConsistencyChecker {
 
     const findings: ConsistencyFinding[] = [];
 
-    findings.push(
-      ...this.ruleTaskVsPlan(taskResult, planEntry, slicePlanPath, slicePlanResult, sliceIndex),
-    );
+    // A deprecated or deferred declaration (plan line or design frontmatter) outranks task and
+    // checkbox state, so the rules that compare those never propose overriding it (#148).
+    const declaredInactive =
+      isDeclaredInactive(planEntry?.status) ||
+      isDeclaredInactive(sliceFrontmatter?.found ? normalizeStatus(sliceFrontmatter.data.status) : undefined);
+
+    if (!declaredInactive) {
+      findings.push(
+        ...this.ruleTaskVsPlan(taskResult, planEntry, slicePlanPath, slicePlanResult, sliceIndex),
+      );
+    }
     findings.push(
       ...this.ruleFrontmatterVsComputed(sliceFrontmatter, taskResult, sliceDesignRel, projectPath, sliceIndex),
     );
     findings.push(
       ...this.ruleMissingArtifacts(docs, planEntry, sliceIndex),
     );
-    findings.push(
-      ...this.rulePlanVsFrontmatter(planEntry, sliceFrontmatter, slicePlanPath, sliceDesignRel, projectPath, sliceIndex),
-    );
+    if (!declaredInactive) {
+      findings.push(
+        ...this.rulePlanVsFrontmatter(planEntry, sliceFrontmatter, slicePlanPath, sliceDesignRel, projectPath, sliceIndex),
+      );
+    }
 
     const taskFileFrontmatter = await this.safeParseTaskFileFrontmatter(docs?.taskFile, projectPath);
     findings.push(

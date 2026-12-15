@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { STATUS } from '../types.js';
 import { isFsError } from '../../detection/pathPresent.js';
 import { normalizeStatus } from './statusNormalizer.js';
+import { isDeclaredInactive } from '../statusDerivation.js';
 import type { NormalizedStatus, SlicePlanEntry, SlicePlanResult } from '../types.js';
 
 /** Checkbox character marking a plan-line entry as deprecated/descoped (GitHub #61). */
@@ -34,8 +35,7 @@ const LINE_STATUS_RE = /\bStatus:\s*([A-Za-z_-]+)/i;
 function applyLineStatus(base: { status: NormalizedStatus; isChecked: boolean }, text: string) {
   if (base.status !== STATUS.NotStarted) return base;
   const declared = normalizeStatus(LINE_STATUS_RE.exec(text)?.[1]);
-  const isDeclaration = declared === STATUS.Deprecated || declared === STATUS.Deferred;
-  return isDeclaration ? { ...base, status: declared } : base;
+  return declared !== undefined && isDeclaredInactive(declared) ? { ...base, status: declared } : base;
 }
 
 /** Maps a plan-line checkbox character to its resulting entry status/isChecked pair. */

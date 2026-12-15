@@ -22,6 +22,14 @@ export interface EntryStatusSignals {
 }
 
 /**
+ * True for deprecated and deferred: declarations of intent that no observed progress
+ * (task checkboxes, plan checkbox) may override (#148).
+ */
+export function isDeclaredInactive(status: NormalizedStatus | undefined): boolean {
+  return status === STATUS.Deprecated || status === STATUS.Deferred;
+}
+
+/**
  * Derive a slice-plan entry's status from the precedence lattice
  * (highest priority first): deprecated/deferred frontmatter > computed task
  * completion > slice-design frontmatter > plan checkbox.
