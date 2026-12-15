@@ -2,7 +2,7 @@
 docType: devlog
 project: context-forge
 dateCreated: 20260131
-dateUpdated: 20261213
+dateUpdated: 20261214
 ---
 
 # Development Log
@@ -13,6 +13,14 @@ Format: `## YYYY-MM-DD` followed by brief notes (1-3 lines per session).
 Tags noted as `Tags: @scope/pkg@version` when versions are bumped.
 
 ---
+
+## 20261214
+
+### Release 0.19.34
+
+- **Contents:** fixes #148 (check --fix skips deprecated/deferred slices in the task-vs-plan and plan-vs-frontmatter rules) and #145 (CLI crash listeners pass only the error to handleError, so a crash exits 1). Filed #150 (initiative with completed slices stays not_started).
+
+Tags: @context-forge/core@0.19.34, @context-forge/cli@0.19.34, @context-forge/mcp@0.19.34, @context-forge/context-forge@0.19.34
 
 ## 20261213
 

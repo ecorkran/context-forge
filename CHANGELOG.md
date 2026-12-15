@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.34] - 20261214
+
+### Fixed
+- `cf check --fix` no longer marks a deprecated or deferred slice complete, or rewrites its design status to complete (#148).
+- A CLI crash now prints the error and exits 1, instead of exiting 7 with `ERR_INVALID_ARG_TYPE` (#145).
+
 ## [0.19.33] - 20261213
 
 ### Fixed
