@@ -24,7 +24,7 @@ import { registerDocsCommand } from './commands/docs.js';
 import { registerDevlogCommand } from './commands/devlog.js';
 import { registerUpdateCommand } from './commands/update.js';
 import { registerValidateCommand } from './commands/validate.js';
-import { handleError, setJsonMode } from './utils/errors.js';
+import { handleError, registerCrashHandlers, setJsonMode } from './utils/errors.js';
 import { buildCommandCatalog } from './utils/commandCatalog.js';
 import { BREAKING_CHANGES } from './utils/breaking-changes.js';
 import { withJsonOption, withProjectOption, withProjectLevelOption } from './options.js';
@@ -178,8 +178,7 @@ helpCmd.action((opts: { json?: boolean }) => {
   });
 
 // Catch unhandled errors at top level
-process.on('uncaughtException', handleError);
-process.on('unhandledRejection', handleError);
+registerCrashHandlers();
 
 // Detect --json in argv to enable structured error output before parsing
 if (process.argv.includes('--json') || process.env.CF_JSON === '1') {

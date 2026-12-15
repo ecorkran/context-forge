@@ -74,3 +74,13 @@ export function handleError(err: unknown, exitCode = 1): never {
   }
   process.exit(exitCode);
 }
+
+/**
+ * Routes uncaught exceptions and unhandled rejections to handleError. Node passes these listeners
+ * a second argument (the origin string, or the rejected Promise), so they must not be handleError
+ * itself: that argument would land in `exitCode` and make process.exit throw (#145).
+ */
+export function registerCrashHandlers(): void {
+  process.on('uncaughtException', (err) => handleError(err));
+  process.on('unhandledRejection', (reason) => handleError(reason));
+}

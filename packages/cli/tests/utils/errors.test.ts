@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { UserError, handleError } from '../../src/utils/errors.js';
+import { UserError, handleError, registerCrashHandlers } from '../../src/utils/errors.js';
 
 describe('UserError', () => {
   it('has the correct name', () => {
@@ -106,5 +106,46 @@ describe('handleError', () => {
       const parsed = JSON.parse(stderrData.trim());
       expect(parsed).not.toHaveProperty('suggestion');
     });
+  });
+});
+
+describe('registerCrashHandlers (#145)', () => {
+  let before: { exception: Function[]; rejection: Function[] };
+
+  beforeEach(() => {
+    before = { exception: process.listeners('uncaughtException'), rejection: process.listeners('unhandledRejection') };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+  });
+
+  afterEach(() => {
+    for (const l of process.listeners('uncaughtException')) {
+      if (!before.exception.includes(l)) process.removeListener('uncaughtException', l);
+    }
+    for (const l of process.listeners('unhandledRejection')) {
+      if (!before.rejection.includes(l)) process.removeListener('unhandledRejection', l);
+    }
+    vi.restoreAllMocks();
+  });
+
+  function added(event: 'uncaughtException' | 'unhandledRejection', prior: Function[]): Function {
+    const fresh = process.listeners(event).filter((l) => !prior.includes(l));
+    expect(fresh).toHaveLength(1);
+    return fresh[0];
+  }
+
+  it('an uncaught exception, called with Node\'s origin argument, exits 1', () => {
+    registerCrashHandlers();
+    added('uncaughtException', before.exception)(new Error('boom'), 'uncaughtException');
+    expect(process.exit).toHaveBeenCalledWith(1);
+    expect(console.error).toHaveBeenCalledWith('Error: boom');
+  });
+
+  it('an unhandled rejection, called with the rejected promise, exits 1', () => {
+    registerCrashHandlers();
+    const rejected = Promise.reject(new Error('nope'));
+    rejected.catch(() => {});
+    added('unhandledRejection', before.rejection)(new Error('nope'), rejected);
+    expect(process.exit).toHaveBeenCalledWith(1);
   });
 });
