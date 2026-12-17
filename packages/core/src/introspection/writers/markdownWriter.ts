@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import type { FixLogEntry } from '../types.js';
+import { LINE_STATUS_RE } from '../parsers/slicePlanParser.js';
 
 /**
  * Update a checkbox on a specific line in a markdown file.
@@ -42,6 +43,35 @@ export async function updateCheckbox(
     filePath,
     before,
     after,
+  };
+}
+
+/**
+ * Rewrite the `Status: <value>` declared on one plan line (#150). Throws when the line
+ * declares no status, so a fix never lands on the wrong line silently.
+ */
+export async function updateLineStatus(
+  filePath: string,
+  lineIndex: number,
+  value: string
+): Promise<FixLogEntry> {
+  const content = await readFile(filePath, 'utf-8');
+  const lines = content.split('\n');
+  const line = lines[lineIndex];
+  const match = line === undefined ? null : LINE_STATUS_RE.exec(line);
+  if (!match) {
+    throw new Error(`Line ${lineIndex} declares no "Status:" in ${filePath}`);
+  }
+
+  lines[lineIndex] = line.replace(LINE_STATUS_RE, (whole, before: string) => whole.replace(before, value));
+  await writeFile(filePath, lines.join('\n'), 'utf-8');
+
+  return {
+    rule: '',
+    action: 'update-line-status',
+    filePath,
+    before: match[1],
+    after: value,
   };
 }
 

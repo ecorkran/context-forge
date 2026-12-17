@@ -26,7 +26,12 @@ const PLAN_UNINDEXED_RE = new RegExp(`^(\\d+)\\.\\s+\\[([ xX${DEPRECATED_MARKER}
 const RETROACTIVE_MARKER_RE = /^\s*`\s*retroactive\s*`\s*/i;
 
 /** `Status: <value>` declared in the text after an entry title (#140); the value is one word. */
-const LINE_STATUS_RE = /\bStatus:\s*([A-Za-z_-]+)/i;
+export const LINE_STATUS_RE = /\bStatus:\s*([A-Za-z_-]+)/i;
+
+/** The status an entry's text declares with `Status: <value>`, if any. */
+export function declaredLineStatus(text: string | undefined): NormalizedStatus | undefined {
+  return normalizeStatus(LINE_STATUS_RE.exec(text ?? '')?.[1]);
+}
 
 /**
  * An unchecked entry may declare `Status: deprecated` or `Status: deferred` in its text; the
@@ -34,7 +39,7 @@ const LINE_STATUS_RE = /\bStatus:\s*([A-Za-z_-]+)/i;
  */
 function applyLineStatus(base: { status: NormalizedStatus; isChecked: boolean }, text: string) {
   if (base.status !== STATUS.NotStarted) return base;
-  const declared = normalizeStatus(LINE_STATUS_RE.exec(text)?.[1]);
+  const declared = declaredLineStatus(text);
   return declared !== undefined && isDeclaredInactive(declared) ? { ...base, status: declared } : base;
 }
 

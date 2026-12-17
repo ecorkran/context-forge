@@ -254,6 +254,9 @@ export interface FindingWorktree {
   path?: string;
 }
 
+/** The kinds of write a fixable finding can make. */
+export type FixActionType = 'update-checkbox' | 'update-frontmatter' | 'update-line-status' | 'archive-devlog';
+
 /** A single consistency finding from a detection rule */
 export interface ConsistencyFinding {
   rule: string;
@@ -263,7 +266,7 @@ export interface ConsistencyFinding {
   suggestedFix: string;
   fixable: boolean;
   fixAction?: {
-    type: 'update-checkbox' | 'update-frontmatter' | 'archive-devlog';
+    type: FixActionType;
     filePath: string;
     /**
      * Further files the fix writes besides `filePath` (absolute paths). Absent
@@ -297,7 +300,7 @@ export interface ConsistencyCheckResult {
 /** Log entry for a single applied fix */
 export interface FixLogEntry {
   rule: string;
-  action: 'update-checkbox' | 'update-frontmatter' | 'archive-devlog';
+  action: FixActionType;
   filePath: string;
   /** Further files the fix wrote (absolute paths); absent for single-file fixes. */
   additionalPaths?: string[];

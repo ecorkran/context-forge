@@ -19,7 +19,8 @@ import type {
   FrontmatterResult,
 } from './types.js';
 import { resolveArtifactPath } from '../schema/resolveFileByIndex.js';
-import { updateCheckbox, updateFrontmatterField } from './writers/markdownWriter.js';
+import { updateCheckbox, updateFrontmatterField, updateLineStatus } from './writers/markdownWriter.js';
+import { ruleInitiativeEntryStatusVsPlan, startedButNotStartedFinding } from './startedStatusRules.js';
 import { formatDateProject } from '../project-defaults.js';
 import { applyArchiveDevlogFix } from './archiveDevlogFix.js';
 import { ARCHIVE_DEVLOG_ACTION, devlogSizeFindings } from './devlogSizeFinding.js';
@@ -197,6 +198,9 @@ export class ConsistencyChecker {
         allFindings.push(
           ...await this.ruleInitiativeEntryVsArch(initiativePlanPath, initiativePlanResult, projectPath),
         );
+        allFindings.push(
+          ...ruleInitiativeEntryStatusVsPlan(initiativePlanResult, ConsistencyChecker.plansByFileIndex(parsedPlans)),
+        );
       } catch {
         // Skip if initiative plan is unparseable
       }
@@ -249,6 +253,12 @@ export class ConsistencyChecker {
         } else if (finding.fixAction.type === 'update-frontmatter') {
           const { key, value } = finding.fixAction.detail as { key: string; value: string };
           const entry = await updateFrontmatterField(finding.fixAction.filePath, key, value, dateStamp);
+          entry.rule = finding.rule;
+          fixLog.push(entry);
+          fixed++;
+        } else if (finding.fixAction.type === 'update-line-status') {
+          const { lineIndex, value } = finding.fixAction.detail as { lineIndex: number; value: string };
+          const entry = await updateLineStatus(finding.fixAction.filePath, lineIndex, value);
           entry.rule = finding.rule;
           fixLog.push(entry);
           fixed++;
@@ -909,6 +919,16 @@ export class ConsistencyChecker {
       });
     }
 
+    const started = startedButNotStartedFinding({
+      rule: 'plan-status-vs-entries',
+      filePath: slicePlanPath,
+      label: 'Plan',
+      declared: planStatus,
+      plan: slicePlanResult,
+      subjectIndex: planIndex,
+    });
+    if (started) findings.push(started);
+
     if (planStatus !== STATUS.Complete && allComplete && slicePlanResult.totalSlices > 0) {
       findings.push({
         rule: 'plan-status-vs-entries',
@@ -1010,6 +1030,16 @@ export class ConsistencyChecker {
         },
       });
     }
+
+    const started = startedButNotStartedFinding({
+      rule: 'arch-status-vs-plans',
+      filePath: archPath,
+      label: archLabel,
+      declared: archStatus,
+      plan: slicePlanResult,
+      subjectIndex: archIndex,
+    });
+    if (started) findings.push(started);
 
     if (archStatus !== STATUS.Complete && allComplete && slicePlanResult.totalSlices > 0) {
       findings.push({
@@ -1170,6 +1200,16 @@ export class ConsistencyChecker {
         },
       });
     }
+
+    const started = startedButNotStartedFinding({
+      rule: 'initiative-plan-status-vs-entries',
+      filePath: initiativePlanPath,
+      label: 'Initiative plan',
+      declared: planStatus,
+      plan: initiativePlanResult,
+      subjectIndex: initiativeIndex,
+    });
+    if (started) findings.push(started);
 
     if (planStatus !== STATUS.Complete && allComplete) {
       findings.push({
@@ -1411,6 +1451,16 @@ export class ConsistencyChecker {
     const basename = filePath.split('/').pop() ?? '';
     const match = /^(\d+)-/.exec(basename);
     return match ? parseInt(match[1], 10) : null;
+  }
+
+  /** Key parsed slice plans by their filename index ("400-slices.foo.md" → 400). */
+  private static plansByFileIndex(parsedPlans: ReadonlyMap<string, SlicePlanResult>): Map<number, SlicePlanResult> {
+    const byIndex = new Map<number, SlicePlanResult>();
+    for (const [planPath, planResult] of parsedPlans) {
+      const idx = ConsistencyChecker.extractFileIndex(planPath);
+      if (idx !== null && !byIndex.has(idx)) byIndex.set(idx, planResult);
+    }
+    return byIndex;
   }
 
   /**
