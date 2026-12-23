@@ -425,6 +425,7 @@ Three interfaces — use whichever fits your workflow:
 
 | Key | Scope | Purpose |
 |-----|-------|---------|
+| `git.pull_requests` | shared | Which work goes through a reviewed pull request: `none` (default), `fixes` (code changes outside a slice; agents push the target and merge once the review passes) or `all` (not supported yet). |
 | `git.integration_branch` | personal | Long-lived branch that work branches fork from and merge into instead of `main` (e.g. `dev/erik`). Changes git topology, not just names. |
 | `workflow.review_enabled` | shared | Turn on review gating (off by default). |
 | `workflow.decision_gate_enabled` | shared | Block design validation and `cf next` on pending PM decisions (on by default). |

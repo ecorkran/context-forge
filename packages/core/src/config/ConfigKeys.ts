@@ -23,6 +23,9 @@ export type PermissivenessLevel = (typeof PERMISSIVENESS_LEVELS)[number];
 // The default level, and the one level with no guide fragment (adds nothing to the build).
 export const STANDARD_PERMISSIVENESS: PermissivenessLevel = PERMISSIVENESS_LEVELS[1];
 
+// Which work goes through a reviewed pull request. The guide's rules act on it; cf only stores it.
+export const PULL_REQUEST_MODES = ['none', 'fixes', 'all'] as const;
+
 // The adoption values are defined here, not in adoption/, because adoption/adoptionState.ts
 // imports ConfigManager, which imports this file.
 
@@ -200,6 +203,14 @@ export const CONFIG_KEYS: Record<string, ConfigKeyDefinition> = {
       if (!/^\d{8}$/.test(value)) return 'must be in YYYYMMDD format (e.g. "20260701")';
       return null;
     },
+  },
+  'git.pull_requests': {
+    type: 'string',
+    default: PULL_REQUEST_MODES[0],
+    description:
+      'Which work goes through a reviewed pull request before it merges: "none" (default), "fixes" (code changes outside a slice) or "all" (not supported yet). "fixes" lets agents push the target branch and merge once the review passes.',
+    enum: [...PULL_REQUEST_MODES],
+    scope: ConfigScope.Shared,
   },
   'git.integration_branch': {
     type: 'string',

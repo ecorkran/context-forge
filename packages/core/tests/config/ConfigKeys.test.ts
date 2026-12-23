@@ -53,6 +53,23 @@ describe('workflow.setup_ci_offer', () => {
   });
 });
 
+describe('git.pull_requests', () => {
+  const def = CONFIG_KEYS['git.pull_requests'];
+
+  it('is a shared key that defaults to none', () => {
+    expect(def.default).toBe('none');
+    expect(def.scope).toBe('shared');
+  });
+
+  it('accepts exactly none, fixes and all', () => {
+    expect(def.enum).toEqual(['none', 'fixes', 'all']);
+  });
+
+  it('says all is not supported yet', () => {
+    expect(def.description).toContain('not supported yet');
+  });
+});
+
 describe('workflow.permissiveness', () => {
   const def = CONFIG_KEYS['workflow.permissiveness'];
   let dataDir: string;
