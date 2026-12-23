@@ -12,6 +12,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.32] - 2026-12-23
+
+### Added
+- `fixes.md`, `git.md`, `general.md`, process guide: rules for `git.pull_requests` (#55). When it is `fixes`, every code change outside a slice goes through a reviewed pull request, and the agent merges it once the review clears `workflow.review_threshold`. The setting authorizes the pushes and merge this needs, `main` included. `none`, the default, changes nothing, and a `cf` without the key counts as `none`. `all` is not supported yet.
+
+## [0.22.31] - 2026-12-22
+
+### Changed
+- Agents pick the release version themselves (patch by default, minor only for a new user-facing feature or significant AI capability), state it in one line and continue. `git.md` and the `setup-ci` release skill template no longer wait for the PM to confirm a minor.
+- `general.md`: new rule, do not stop to ask what you can conclude. A step the agent just called automatable, inside the asked-for work, it does.
+- The `BLOCKED:` list is now closed. "Unless a named rule requires it", "or where a named rule says to stop" and "except where the git rules say to stop" are gone. "Cannot be undone" now names what it covers, and an agent that writes `BLOCKED:` keeps going on every task that does not depend on it.
+- Push and merge bans name their object: the slice branch and the target. Pushing a scratch branch the task created, opening a draft PR and deleting that branch afterwards are ordinary tasks. One wording across `git.md`, the task-breakdown guide and the Phase 6 prompt.
+- Nothing turns a forbidden step into a PM chore any more. Slice preconditions are only for a `BLOCKED:` reason. The task-breakdown example no longer shows a BLOCKED fallback. Walkthrough steps are run by the agent. The Phase 6 prompt no longer says "tell the Project Manager".
+- Removed the old "stop and ask when unsure" lines from the Phase 4-7 guides and prompts. Open details get decided and recorded. Only a choice that changes behavior, scope, stored data or another slice's contract becomes a `pending-pm` question. A missing tool guide now has one answer: use the tool's current docs and continue. The Phase 0-3 asks stay, per the earlier PM decision.
+- Git stops now come with recovery steps: an unregistered worktree, a target checked out in another worktree, a Phase 7 merge failure, and sync conflicts. Scratch branches the agent created get deleted when their work is done.
+- Peer rules: when a peer starts a release, push or merge on its own, that is a `BLOCKED:` line only if it is on the BLOCKED list. "Denied" means refused by the PM or by the permission system.
+- `setup-ci`: proposes the package name, adds missing `.gitignore` basics and commits its output. The generated release skill fixes local failures and retries, finishes unfinished work that belongs to the release, and waits for a running CI instead of stopping.
+- PM decisions of 2026-12-22. Once a slice's code review passes, the agent merges it into the target, `main` included. Pushing `main` still waits for a release or the PM. A worktree branch merges into its integration branch once its slices are merged. The "do not delete branches" rule is gone. Phases 0-2 are the only phases where asking the PM is part of the work: Phase 3 no longer asks. The `autonomous` permissiveness text covers any named work, not just phases.
+- Smaller items: debugging evidence is fetched rather than asked for, a project's non-production dev database is allowed for destructive statements, a status that doesn't fit takes the closest value, and `review: none` is stated once.
+
 ## [0.22.30] - 2026-12-09
 
 ### Changed

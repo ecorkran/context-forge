@@ -20,7 +20,7 @@ This document describes our AI project planning methodology and structure. Proje
 - **Junior AI**: Capable general-purpose models operating under agent direction. These can be strong models in their own right, but in this context they do not make product decisions and are managed by the Senior AI or Project Manager.
 - **Code Reviewer** (Human or AI): Reviews code and documents findings in accordance with the AI Code Review Guide.
 
-Note: Multiple roles can be combined in a single contributor (human or AI), and there can also be multiple contributors in a given role. The Project Manager will assign roles.
+Note: Multiple roles can be combined in a single contributor (human or AI), and there can also be multiple contributors in a given role.
 
 ---
 #### Project Phases
@@ -28,11 +28,9 @@ Note: Multiple roles can be combined in a single contributor (human or AI), and 
 ##### Phase Approval
 The Project Manager approves a phase by naming it, or by starting a pipeline that covers it. No separate sign-off is needed, and finishing one phase does not approve the next. `rules/general.md` ("What an Instruction Covers") is the one statement of what an instruction includes, reviews among it.
 
-**Review gates.** When `cf next` or any workflow check reports that a slice, task, or code review is required before proceeding, the review comes before the next phase. If the artifact belongs to the work you were given, run its review and fix the real findings; when a pipeline (for example squadron) is running the work, the pipeline does this. If it belongs to other work, report the gate and leave it. Never edit frontmatter to clear the gate. In particular, `review: none` in a slice-design's frontmatter is a Project Manager declaration that exempts the slice from all slice-scoped reviews; agents must not add it, must not run `cf check --set-review-none`, and must not carry it over from another document used as a template. The one exception is the project's standing fixes slice (see Fixes below), which is `review: none` by definition: an agent creating it sets that field.
+**Review gates.** When `cf next` or any workflow check reports that a slice, task, or code review is required before proceeding, the review comes before the next phase. If the artifact belongs to the work you were given, run its review and fix the real findings; when a pipeline (for example squadron) is running the work, the pipeline does this. If the gate is on an artifact the named work depends on (the design, for a task breakdown; the tasks, for an implementation), run that review first and fix the real findings: it is part of the named work. If the gate is on unrelated work, report it and leave it. Never edit frontmatter to clear the gate. In particular, `review: none` in a slice-design's frontmatter is a Project Manager declaration that exempts the slice from all slice-scoped reviews; agents must not add it, must not run `cf check --set-review-none`, and must not carry it over from another document used as a template. The one exception is the project's standing fixes slice (see Fixes below), which is `review: none` by definition: an agent creating it sets that field.
 
-**Front-load decisions.** A decision is due at the earliest phase that has the information to make it. Architecture owns any decision that crosses slices or touches process, configuration, or external systems. A phase is not complete while it holds a pending decision: take it to the Project Manager before the phase ends, never pass it down to the implementer. Automated pipelines cannot run work with a decision still embedded in it.
-
-When working on project phases, ensure you have all required information first. If in doubt, request and obtain the required information from the Project Manager before proceeding. Do not guess or make assumptions.
+**Front-load decisions.** A decision is due at the earliest phase that has the information to make it. Architecture owns any decision that crosses slices or touches process, configuration, or external systems. A phase is not complete while it holds a pending decision that changes behavior, scope, stored data or another slice's contract: take it to the Project Manager before the phase ends, never pass it down to the implementer. Make every other decision yourself in the phase that has the information, and record it as decided. Automated pipelines cannot run work with a decision still embedded in it.
 
 ##### Slices
 All work is organized as slices under architectural initiatives. **Slices** are vertical cuts through the project architecture — complete units of work that deliver independent value. They include all layers needed for that functionality: UI, business logic, data storage, testing. A slice can be demonstrated and verified on its own.
@@ -80,7 +78,7 @@ Slices are grouped under architectural initiatives, each with its own architectu
    - Create the architecture document directly.
    - Proceed to Phase 3 (Slice Planning) for that initiative.
 
-   The Architect role leads this phase. If we are applying technologies for which we do not have knowledge, indicate this — search in `tool-guides/` for available knowledge. Project Manager gathers missing knowledge and adds to project.
+   The Architect role leads this phase. If we are applying technologies for which we do not have knowledge, indicate this — search in `tool-guides/` for available knowledge.
 
    - Outcome: _Architectural blueprint(s) that guide slice planning. One HLD for small projects, or component architecture documents for larger projects._
 
@@ -119,9 +117,6 @@ Slices are grouped under architectural initiatives, each with its own architectu
 5. **Phase 5: Slice Task Breakdown**
    - Convert slice design into granular, actionable tasks.
    - Use `guide.ai-project.005-task-breakdown` for detailed guidance.
-   - For each {tool} in use described in the design, ensure that you consult knowledge in `ai-project-guide/tool-guides/{tool}/`. If not present, search web if possible and alert Project Manager.
-   - Only include tasks that can reasonably be completed by an AI. Do not include open-ended human-centric tasks such as SEO optimization.
-   - If insufficient information is available to fully convert an item into tasks, _stop_ and request clarifying information before continuing.
    - Save as `user/tasks/nnn-tasks.{slice-name}.md` where `nnn` matches the parent slice's index per `file-naming-conventions.md`.
    - Include YAML front matter and context header:
      ```yaml
@@ -154,7 +149,7 @@ Slices are grouped under architectural initiatives, each with its own architectu
 
 6. **Phase 6: Slice Execution (AI/Human Collaboration)**
    - Tasks are assigned to the Senior AI or human developers. They will delegate tasks to Junior AIs or junior human developers.
-   - Work is committed on the slice branch. Phase 6 ends when every task is complete, and the code review (Phase 7, step 1) follows as part of the same named work. Merging does not.
+   - Work is committed on the slice branch. Phase 6 ends when every task is complete, and the code review and merge (Phase 7, steps 1 and 2) follow as part of the same named work.
    - An orchestrating pipeline may run Phases 6 and 7 as a single run, provided the pipeline engine (not the agent it dispatched) starts each review, decides from defined thresholds when review has passed, and performs the merge only after it has passed.
    - Outcome: _Working software increment for the slice, tested and committed on the slice branch._
 
@@ -163,7 +158,7 @@ Slices are grouped under architectural initiatives, each with its own architectu
    1. **Review and revise.** The slice gets one or more rounds of code review, each followed by revisions. Reviews may be manual or automated (for example, squadron pipelines).
       - Each code-review round gets one commit on the slice branch: the review file, the response, and the fixes from that round. Do not commit fixes one finding at a time.
       - When a pipeline is running the slice, the pipeline starts each review and decides when review is done. Otherwise the agent that implemented the slice runs the review with the project's established review command, never its own read-through, and repeats rounds until the review passes.
-   2. **Merge.** The merge and close-out are done when the Project Manager names them (the integration, a merge or a release) or a pipeline they started covers them. After the code review has passed, merge the slice branch into the target per the Git Rules. The merge may be done directly or as part of a release step (for example, a `/release` skill). Merging is never a Phase 6 task.
+   2. **Merge.** After the code review has passed, merge the slice branch into the target per the Git Rules, `main` included, without waiting to be asked. The review is part of the named implementation, and so is this merge. Pushing `main` is not: that waits for a release, the Project Manager, or a fix pull request under `rules/fixes.md`. The merge may be done directly or as part of a release step (for example, a `/release` skill). Merging is never a Phase 6 task.
    3. **Close out.**
       - Verify that slice dependencies and interfaces work as expected.
       - Update project documentation and architecture understanding where applicable.
@@ -190,7 +185,7 @@ Projects use the same phases but differ in scope and entry point:
 - Phase 1 (Update initiative plan) → Phase 2 (Architecture: component doc) → Phase 3 (Slice Planning) → execute slices
 
 **Fixes** (any work committed as `fix:`):
-- Follow `rules/fixes.md`. A small fix is made and committed straight to the target branch, with no slice, task file or review. A fix that needs several steps becomes a task group in the project's standing fixes slice, committed at the group's `**Commit**:` markers, or once per group if it has none.
+- Follow `rules/fixes.md`. By default (`git.pull_requests` is `none`) a small fix is made and committed straight to the target branch, with no slice, task file or review. When it is `fixes`, every code change outside a slice goes through a reviewed pull request instead. A fix that needs several steps becomes a task group in the project's standing fixes slice, committed at the group's `**Commit**:` markers, or once per group if it has none.
 - **Creating the standing fixes slice** (once per project, the first time a fix needs tasks): use index 990 (reserved for standing slices; see `file-naming-conventions`), then add
   - `user/slices/990-slice.standing-fixes.md`: slice-design frontmatter with `status: in_progress` and `review: none`. Body: it is a permanent container for fixes and is never complete; unrelated fixes belong together; closed items may be reopened.
   - `user/tasks/990-tasks.standing-fixes.md`: tasks frontmatter, then one `## #{issue} {title}` checklist group per fix.
@@ -308,7 +303,7 @@ Additional Relevant in `project-documents/` Directory:
 
 ###### Tool Guide Files
 ```markdown
-These files provide knowledge on use of 3rd party tools, both in general and in specific {tool} subdirectories.  All documents for {tool} will be in the `ai-project-guide/tool-guides/{tool}/` subdirectory.  Always start with tool's introduction, which should be located at `ai-project-guide/tool-guides/{tool}/introduction.md`.  If you cannot locate this, confirm usage of the tool and presence of its documentation with the Project Manager before starting work.
+These files provide knowledge on use of 3rd party tools, both in general and in specific {tool} subdirectories.  All documents for {tool} will be in the `ai-project-guide/tool-guides/{tool}/` subdirectory.  Always start with tool's introduction, which should be located at `ai-project-guide/tool-guides/{tool}/introduction.md`.
 
 * introduction (aka: AI Tool Overview - {tool}): Overall guidance for 
   {tool}.  Always start here.

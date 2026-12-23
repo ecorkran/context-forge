@@ -10,34 +10,60 @@
 
 A fix is any work that will be committed as `fix:`. Decide the commit type before starting. A fix, and a feature too small to be a slice, follow this instead of the slice workflow.
 
-- **Feature, not fix:** a fix restores intended behavior; new capability is a feature. A feature gets its own slice only when it is a vertical slice of functionality: it needs design, spans several components or steps, or changes a file or state format others depend on. Anything smaller (a new flag, a behavior change, a few dozen lines) takes the small path below and is committed as `feat: {summary}`, with no slice, branch, task file or review. Say which path in one line before starting. Size alone never turns a fix into a feature.
+Before starting, read `cf config get git.pull_requests`. An "Unknown config key" error means this `cf` predates the key: treat it as `none`. Any other error is a failure to fix, not a `none`.
+- `none`: commit to the target, as the bullets below say.
+- `fixes`: every code change outside a slice (fix, small feature, refactor) goes through a reviewed pull request, as **Pull requests** below says. Where a bullet says to commit to or work on the target, or says no branch or review, **Pull requests** replaces it. Docs, planning and release commits still go straight to the target.
+- `all`: not supported yet. Stop with an error that says so; do not treat it as `fixes`.
+
+- **Feature, not fix:** a fix restores intended behavior; new capability is a feature. A feature gets its own slice only when it is a vertical slice of functionality: it needs design, spans several components or steps, or changes a file or state format others depend on. Anything smaller (a new flag, a behavior change, a few dozen lines) takes the small path below and is committed as `feat: {summary}`, with no slice, branch, task file or review. Say which path in one line and start. Size alone never turns a fix into a feature.
 - **Small fix or small feature:** the issue, or the PM's request when there is no issue, is the spec. Write a test that fails for the reported reason (for a feature, a test of the new behavior), make the change, run format, lint, typecheck and the touched area's tests, then commit to the target as `fix: {summary}` or `feat: {summary}`, adding `Fixes #{n}` when an issue exists. No branch, task file or review.
 - **Fix that needs several steps:** add a task group titled with the issue number to the standing fixes task file (`9nn-tasks.standing-fixes.md`) and work it on the target, committing at the group's `**Commit**:` markers, or once per group if it has none. If the project has none, create it as the process guide describes under Fixes.
 - **Found while implementing a slice:** a bug in the slice's own code is part of the slice. For anything else, file an issue only if it is actually broken, or high severity and at least reasonably likely to occur. Otherwise leave it and continue.
 - No review unless the Project Manager asks.
 
+**Pull requests** (`git.pull_requests` is `fixes`). One pull request per fix; fixes that change the same code share one. The setting is the Project Manager's standing authorization for the pushes and the merge in these steps, `main` included. If there is no GitHub remote, or `gh` is missing or not signed in, stop with an error. Never fall back to a local merge.
+1. Bring the target level with the remote before branching: `git pull --no-rebase origin {target}`, then `git push origin {target}`. Otherwise its unpushed commits land in the pull request. If the push is refused, report the error; never force it.
+2. Branch from the target, named as the git rules say. Write the failing test, make the change, run the checks and commit, as above.
+3. Open the pull request against the target: `sq pr create --base {target}`, or push the branch and use `gh pr create`.
+4. Review it with `sq review pr {number} --post --inline`, or the project's own reviewer. Compare the review's verdict with `cf config get workflow.review_threshold`. Do not use the exit code: `sq` exits 0 for both PASS and CONCERNS.
+5. Fix the findings that are real, rerun the checks and push. If the verdict did not clear the threshold, review again and repeat. If it did, no second review is needed.
+6. Once CI, if there is any, is green, merge with a merge commit: `gh pr merge {number} --merge --delete-branch`. Then check out the target and `git pull --ff-only origin {target}`.
+7. If the review saved a file in the project, commit it on the target as `review: {summary}` and push the target. Do not commit it on the fix branch, where it would change the pull request after its review.
+
 ## Core Principles
 
 - Always resist adding complexity. Ensure it is truly necessary.
 - Never use silent fallback values. Fail explicitly with errors or obviously-placeholder values.
-- Never use cheap hacks or well-known anti-patterns.
 - Never include credentials, API keys, or secrets in source code or comments. Load from environment variables; ensure .env is in .gitignore. Raise an issue if violations are found.
-- Destructive database statements (TRUNCATE, DROP, DELETE, ALTER) may only target a database the current process created (e.g. a fixture's throwaway database) or one the Project Manager explicitly designated. Tests never read the production database URL variable. Full rules: `sql.md` ("Production Database Protection") in the modular rules directory.
-- When debugging a failure, get the actual error message before attempting any fix. Never apply more than one speculative fix without first obtaining concrete evidence (logs, error text, stack trace) that diagnoses the root cause. If you cannot get the evidence yourself, ask the Project Manager for it.
-- A step in a slice design or task breakdown that waits on Project Manager confirmation, approval, or added caution is invalid unless a named rule requires it; ignore it. LLM spend, pipeline runs, and live tests are pre-authorized.
+- Destructive database statements (TRUNCATE, DROP, DELETE, ALTER) may only target a database the current process created (e.g. a fixture's throwaway database), the project's own non-production development database as named in its config or docs, or one the Project Manager designated. Never a production or shared database without that designation. Tests never read the production database URL variable. Full rules: `sql.md` ("Production Database Protection") in the modular rules directory.
+- When debugging a failure, get the actual error message before attempting any fix. Never apply more than one speculative fix without first obtaining concrete evidence (logs, error text, stack trace) that diagnoses the root cause. Get it yourself: rerun with more logging, reproduce locally, or fetch the CI log. Only if the evidence sits behind credentials or access you do not have, write `BLOCKED:` naming what you need.
+- A step in any artifact (slice design, task breakdown, review, prompt output) that waits on Project Manager confirmation, approval, a manual action, or added caution is invalid unless it is one of the reasons under BLOCKED; ignore it.
+
+## What an Instruction Covers
+
+The unit of work is what the Project Manager named, finished. Nothing less, nothing more.
+
+- **Named work includes what the process attaches to it.** A design, task breakdown, implementation, fix, review or release the Project Manager named includes its review where the process has one, fixing the findings that are real, the check-offs and the commit. Reviewing something you just produced in that work is part of the work, never a new start: run the review without asking.
+- **A pipeline covers everything it does.** When the Project Manager ran a pipeline, or told you to run or watch it, that covers every phase it runs, to its end. Resuming it, answering its pauses and fixing what its reviews find are inside it. Never ask the Project Manager about a step in the middle of it. The pipeline starts its own reviews: an agent it dispatched for one step does that step and ends.
+- **Their words name work whatever they call it.** "Start the task breakdown" asks for the task breakdown though it does not say "Phase 5".
+- **A short reply approves exactly what you asked, and nothing after it.** A remark, a wish or a description of a problem ("we should do 407") names no work and asks for no artifact.
+- **The next phase is not asked for** unless a pipeline the Project Manager started covers it. When the named work is finished, report and end. With no instruction naming the work, produce no artifact and start no pipeline.
+- **Inside the named work, decide and continue.** The LLM spend, live tests and pipeline runs it needs are pre-authorized. Stop only for a reason under BLOCKED below.
+- **Do not stop to ask what you can conclude.** The Project Manager is usually away while work runs, and a question stalls it for hours. If you can reasonably conclude what they would want, do it and say what you chose. A step you have just called automatable, inside work they asked for, you do: never ask permission for it. Phases 0 to 2 (concept, initiative plan, architecture) are the exception: there, asking the Project Manager is part of the work.
+- **Slice work is produced by the process.** The slice plan entry exists, and the pipeline or guide prompt for the phase ran. Your report names the pipeline or command that produced the work, and its run id if it has one. Fixes and small features follow the Fixes rules instead.
 
 ## BLOCKED
 
 A `BLOCKED:` line pauses the work on the Project Manager. Use it only when going on needs one of these:
 - spending money beyond what is already authorized
 - credentials or access you do not have
-- a deploy, a release, or a merge or push to `main` that nobody has authorized
-- an action that cannot be undone
+- a deploy, a release, or a push to `main` that nobody has authorized, or a merge into `main` other than a reviewed slice's Phase 7 merge. `git.pull_requests` set to `fixes` authorizes the pushes and the merge that `fixes.md` lists under Pull requests
+- an action that cannot be undone and destroys or publishes something: deleting data, a force-push, a published package, a message sent to people outside the project. Pushing a new branch that is not `main` or the target, opening a draft PR, or deleting a scratch branch you created are not this.
 - a change of scope, or of another slice's or repo's contract
 
-For one of these, write a line starting with `BLOCKED:` and the reason under the task, leave the task unchecked, and stop.
+For one of these, write a line starting with `BLOCKED:` and the reason under the task, leave the task unchecked, and go on with every task that does not depend on it. Stop when nothing else can proceed.
 
-Never use it for anything else, including: anything that merely looks unusual; a failed test or walkthrough step you can diagnose; git topology, checkout location or branch refs (except where the git rules say to stop); a design detail inside the slice; anything a local, reversible command fixes. Fix it (for a design detail, update the design to match), write one line under the task saying what you decided, and continue. When one walkthrough or verification step fails, still run the steps that do not depend on it.
+Never use it for anything else, including: anything that merely looks unusual; a failed test or walkthrough step you can diagnose; git topology, checkout location or branch refs; a design detail inside the slice; anything a local, reversible command fixes. Fix it (for a design detail, update the design to match), write one line under the task saying what you decided, and continue. When one walkthrough or verification step fails, still run the steps that do not depend on it.
 
 ## Code Structure
 
@@ -54,18 +80,18 @@ async def _model_start(self, prompt: str) -> str:
     n = self._config.index or 1234                 # wrong: magic number
     ...
 ```
-- NEVER use user-accessible labels as logical structure.  They are fragile.
+- Never use user-accessible labels as logical structure. They change, and logic keyed on them breaks.
 
 ### Exception Handling
 - Every try/except must either: (a) re-raise after logging at ERROR level with logger.exception, (b) handle a specific exception with a comment explaining why swallowing is correct (e.g., ConnectionClosed: pass for normal teardown), or (c) be a top-level handler at a process boundary. Bare except: and except Exception: pass are bugs by definition.
 - Each language rules file names a required linter config that enforces this mechanically. Run the linter in the pre-commit hook and in CI; `cf setup-ide` reports a missing or weak config.
 
 ## Source Control and Builds
-- Keep commits semantic; build after all changes.
+- Keep commits semantic. If the project has a build step, run it after all changes.
 - Git add and commit from project root, on this cadence:
   - Planning: one commit per document, made when its review loop finishes, or when written if it has no review. Review files and responses go in that commit.
   - Implementation: commit only at the task file's `**Commit**:` markers. A file with no markers: commit at the end of each top-level task.
-  - Order: implement, then task-checker, then commit, so check-offs and notes are in the commit. Never make a commit that only checks boxes or only adds notes.
+  - Order: implement, then check off, then commit, so check-offs and notes are in the commit. Never make a commit that only checks boxes or only adds notes. Exception: a `BLOCKED:` line, or check-off corrections made after the work's last commit, are committed on their own.
   - Guide install/update commits stay their own commits.
 - Confirm your current working directory before file/shell commands.
 
@@ -104,7 +130,7 @@ hallucination trap.
 
 - All markdown files must include YAML frontmatter as specified in `file-naming-conventions.md`
 - Use checklist format for all task files.  Each item and subitem should have a `[ ]` "checkbox".
-- After completing a task or subtask, delegate checklist updates to the `task-checker` agent rather than editing task files inline. This keeps the main agent's context focused on implementation. If task-checker is unavailable, check off tasks directly. Check off only items you have verified as done. Leave unfinished items unchecked, including when work stops to wait for the Project Manager.
+- After completing a task or subtask, check it off in the task file. Use the `task-checker` agent when a whole task file needs checking against the code, for example work another agent did. Check off only items you have verified as done. Leave unfinished items unchecked, including when work stops to wait for the Project Manager.
 - Preserve sections titled "## User-Provided Concept" exactly as 
   written — never modify or remove.
 - Keep success summaries concise and minimal.
@@ -112,9 +138,10 @@ hallucination trap.
 ## Git Rules
 
 ### Branch Naming
-A branch corresponds to one unit of work: slice implementation (Phase 6). Planning work (Phases 0–5: concept, initiative plan, architecture, slice plan, slice design, task breakdown, and reviews of those artifacts) does not get its own branch — it commits directly to the current integration target (see below). Fixes (work committed as `fix:`) do not get a branch either; they commit to the target per `fixes.md`.
+A branch corresponds to one unit of work: slice implementation (Phase 6). Planning work (Phases 0–5: concept, initiative plan, architecture, slice plan, slice design, task breakdown, and reviews of those artifacts) does not get its own branch — it commits directly to the current integration target (see below). Fixes and other code changes outside a slice do not get a branch either, and commit to the target per `fixes.md`, unless `git.pull_requests` is `fixes`.
 
 - **Slice work** → `{index}-slice.{name}`, where `{index}` is the slice's index and `{name}` is the document name without the `.md` extension.
+- **Work outside a slice, when `git.pull_requests` is `fixes`** → `{type}/{issue}-{name}`, where `{type}` is the commit type and `{name}` is a short kebab-case summary. Leave out `{issue}-` when there is no issue. Never use the slice form: `sq pr create` would pull in slice documents.
 
 #### Integration branch
 A project may configure an **optional** integration branch that work forks from and merges into, instead of `main`. Read it with `cf config get git.integration_branch`. This key is optional and defaults to empty:
@@ -124,7 +151,7 @@ A project may configure an **optional** integration branch that work forks from 
   - Work branches are named the same as when unset — `{index}-{type}.{name}` (e.g. `910-slice.foo`), with no prefix.
   - Work branches fork **from** `{integration_branch}`, not `main`.
   - Work branches merge **into** `{integration_branch}`, not `main`.
-  - **Hard rule: never merge to `main` when `integration_branch` is set.** Merging `{integration_branch}` into `main` is a PM-only action outside automation scope — never perform it as part of normal slice/planning workflow, only if the Project Manager explicitly instructs it as a standalone action. Syncing `{integration_branch}` from `main` is allowed when it merges cleanly; if it conflicts, abort and ask the Project Manager.
+  - **Never merge `{integration_branch}` into `main` unless the Project Manager named a release or a merge that includes it** (BLOCKED: a merge into `main` nobody authorized). Syncing `{integration_branch}` from `main` is allowed. If it conflicts, resolve the conflict, run the tests, and say what you resolved; if the tests fail afterwards, `git merge --abort` and continue without the sync, noting it.
 
 The integration branch affects **git topology only** (fork point and merge target) — not the branch name. It does not move documents or change where artifacts resolve — the `project-documents/user/...` layout under the branch is unchanged. The configured value is relative and contained (never absolute, never `..`, no trailing slash, no Windows drive/`\`); `cf` rejects invalid values when the key is set.
 
@@ -133,12 +160,14 @@ The target is a property of the config, never of the checkout. The branch you ha
 
 `git.integration_branch` is stored per checkout directory, so each git worktree registered with `cf worktree init` resolves its own value. The convention is that a worktree's value is that worktree's own long-lived branch: planning work commits there, slice branches fork from it and merge back into it, and the normal checklist below applies unchanged. This gives a hierarchy of `main` ← integration branch ← worktree branch ← slice branch.
 
-- **Agents merge exactly one level:** a slice branch into its target. Merging a worktree's branch into a wider integration branch or into `main` is a PM-only action, same as the hard rule above. Refreshing a worktree's branch from either is allowed when it merges cleanly; if it conflicts, abort and ask the Project Manager.
-- **Unregistered worktree:** if you are in a git worktree and `cf worktree list --json` has no entry whose `worktreePath` is your checkout's root (use `--json`; the plain table abbreviates paths), the value `cf` returns belongs to the primary checkout, not to this worktree. STOP and ask the Project Manager.
-- **Target checked out elsewhere:** git refuses to check out a branch that another worktree already has checked out. If that happens for the target, STOP and ask the Project Manager. Do not force it, do not merge from a different tree, and do not pick a different target.
+- **Upward merges:** a slice branch merges into its target in Phase 7. A worktree's branch merges into the integration branch it was forked from once the slices on it are merged, using the same merge steps. A merge into `main` follows the rule above. Refreshing a worktree's branch from either is allowed, with conflicts handled as for the integration-branch sync above.
+- **Unregistered worktree:** if you are in a git worktree and `cf worktree list --json` has no entry whose `worktreePath` is your checkout's root (use `--json`; the plain table abbreviates paths), the value `cf` returns belongs to the primary checkout, not to this worktree. Do not use it. Register the worktree with `cf worktree init`, giving the worktree's own long-lived branch as its integration branch, say so in one line, and continue. If the worktree is on a slice branch and has no long-lived branch of its own, use the branch the slice branch was forked from.
+- **Target checked out elsewhere:** git refuses to check out a branch that another worktree already has checked out. Do not force it and do not pick a different target. Find the worktree that has the target (`git worktree list`). If `git -C {that tree} status --porcelain` is empty, run the merge there with `git -C {that tree} merge {branch-name}` and say so. If that tree has uncommitted changes, leave the slice branch unmerged, note which tree holds the target, and report it; this is not a `BLOCKED:` reason.
 
 Before starting work:
 1. read `cf config get git.integration_branch`; call its value (or `main` if empty) the **target**
+
+**If starting a fix or other code change outside a slice:** follow `fixes.md`, which reads `git.pull_requests`. When it is `fixes`, the pushes of the target and the merge listed there are authorized. The push and merge limits under Phase 7 below are about slice branches and do not apply to them.
 
 **If committing planning work (Phases 0–5):**
 2. ensure you are on the target. Do not create or switch to a work branch. Commit directly.
@@ -148,15 +177,15 @@ Before starting work:
 3. verify you are on the target or the expected slice branch
 4. if the expected slice branch does not exist, create it from the target: `git checkout -b {branch-name} {target}`
 5. if the branch already exists, switch to it: `git checkout {branch-name}`
-6. never start work from another unit's branch unless explicitly instructed
+6. never start work from another unit's branch, unless the slice design names that unit as a dependency that is not yet merged; then fork from it and say so
 
 **Merging (Phase 7 only, after code review passes):**
-Phase 6 ends with the work committed on the slice branch. Do not merge or push at the end of implementation, and never write a merge or push as a task, sub-item, or Success Criteria in a task file. Merge the slice branch into the target only during Phase 7 (Slice Integration), after the slice's code review has passed:
+Phase 6 ends with the work committed on the slice branch. Do not merge the slice branch, and do not push the slice branch or the target, during implementation; never write either as a task, sub-item, or Success Criteria. Other git operations the slice's own work needs are ordinary tasks the agent does: pushing a scratch branch it created (for example to open a draft test PR), deleting that branch afterwards, pushing to a fixture repository. Never write a step as something the Project Manager must do. Merge the slice branch into the target only during Phase 7 (Slice Integration), after the slice's code review has passed:
 1. re-read the target (step 1 above) — do not infer it from the current branch or from memory
 2. `git checkout {target}`, then `git merge {branch-name}`
-3. if either command fails, STOP and ask the Project Manager
+3. if the checkout fails because the target is checked out elsewhere, follow that rule above; for any other checkout failure, read the error and fix it. If the merge conflicts: `git merge --abort`, `git checkout {branch-name}`, merge the target into the slice branch, resolve, run the tests, commit, then repeat step 2. If the tests fail after resolving, leave the slice unmerged and report the conflict and the failing tests. Never force a checkout or a merge.
 
-Do not hold a branch open across units. Do not delete branches unless specifically instructed to do so.
+Do not hold a branch open across units. Delete scratch branches you created, local and remote, when the work that needed them is done.
 
 ### Branch Protection
 GitHub has two independent mechanisms: classic branch protection and rulesets. A 404 from `repos/{owner}/{repo}/branches/{branch}/protection` means only that no *classic* rule exists.
@@ -166,8 +195,10 @@ GitHub has two independent mechanisms: classic branch protection and rulesets. A
 ### Release Versioning
 Versions are MAJOR.MINOR.PATCH. What goes in the CHANGELOG does not decide the bump: a non-empty CHANGELOG, an `### Added` section, a new flag, option, parameter, config key, or check is never by itself a reason for a minor version.
 - **Patch** (the default): fixes, refinements to existing systems, new flags/options/parameters/config keys, new checks or warnings, guide and documentation changes.
-- **Minor**: only a new user-facing feature or a significant new AI capability. Propose it in one line with the reason; the Project Manager confirms before any files change.
+- **Minor**: only a new user-facing feature or a significant new AI capability.
 - **Major**: only when the Project Manager explicitly asks for it.
+
+Pick the bump yourself, state the version and the reason in one line, and continue. Never ask the Project Manager to confirm a version number.
 
 ### Commit Messages
 Use semantic commit prefixes. The goal is a readable `git log --oneline`.
