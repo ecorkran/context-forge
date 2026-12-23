@@ -7,7 +7,7 @@
 
 import { readFile } from 'node:fs/promises';
 import type { ConfigManager } from '../config/ConfigManager.js';
-import { findPendingDecisions, type PendingDecision } from './pendingDecisions.js';
+import { findPendingDecisions, findUndecidedItems, type PendingDecision } from './pendingDecisions.js';
 
 const DECISION_GATE_KEY = 'workflow.decision_gate_enabled';
 
@@ -24,10 +24,22 @@ export async function isDecisionGateEnabled(config: ConfigManager): Promise<bool
   return value;
 }
 
+/** What a design's status lines leave unsettled. */
+export interface DesignDecisions {
+  pending: PendingDecision[];
+  undecided: PendingDecision[];
+}
+
 /**
- * Pending decisions in the design at `absPath`. Read errors propagate: a design
+ * Unsettled status lines in the design at `absPath`. Read errors propagate: a design
  * that cannot be read must never look like a design with nothing pending.
  */
+export async function readDesignDecisions(absPath: string): Promise<DesignDecisions> {
+  const text = await readFile(absPath, 'utf-8');
+  return { pending: findPendingDecisions(text), undecided: findUndecidedItems(text) };
+}
+
+/** Only the decisions that wait on the PM; see {@link readDesignDecisions}. */
 export async function readPendingDecisions(absPath: string): Promise<PendingDecision[]> {
-  return findPendingDecisions(await readFile(absPath, 'utf-8'));
+  return (await readDesignDecisions(absPath)).pending;
 }

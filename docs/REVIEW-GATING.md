@@ -98,7 +98,7 @@ A slice design records each decision with a status line. The installed slice-des
 Status: decided
 ```
 
-A line whose first word is `pending-pm` (also `pending_pm`, `pending`, `tbd`, `undecided`, `open`) marks a decision the PM still owes an answer on. Any other value is ignored, because `Status:` is also ordinary prose in older designs. Case, bullets, bold and trailing punctuation do not matter. Frontmatter and fenced code blocks are skipped.
+A line whose value is `pending-pm` (also `pending_pm` or `pending pm`) marks a decision the PM still owes an answer on, and it blocks. `pending`, `tbd`, `undecided` and `open` do not block: `cf check` reports them as `undecided-item` for the agent to decide. Any other value is ignored, because `Status:` is also ordinary prose in older designs. Case, bullets, bold and trailing punctuation do not matter. Frontmatter and fenced code blocks are skipped.
 
 - **Key:** `workflow.decision_gate_enabled`, default `true`, shared. It is independent of `review_enabled`, `review: none`, and the effective date. When `false`, the parser never runs on any surface.
 - **`cf validate design`** fails a design with a pending decision and prints `pending-pm: {heading} (line {n})` for each.

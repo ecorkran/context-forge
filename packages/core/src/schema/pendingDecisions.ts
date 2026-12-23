@@ -1,10 +1,11 @@
 /**
  * Pending-decision parser — pure, no file I/O, no config.
  *
- * A slice design records each decision with a `Status:` line. A line whose
- * value is a known pending word means the PM still owes an answer, and the
- * design must not advance to task breakdown or implementation. Any other value
- * is ignored, because `Status:` is also ordinary prose in older designs.
+ * A slice design records each decision with a `Status:` line. `pending-pm` means
+ * the PM owes an answer, and the design must not advance to task breakdown or
+ * implementation. Other unsettled words are the agent's own to decide: they are
+ * reported, never blocking. Any other value is ignored, because `Status:` is also
+ * ordinary prose in older designs.
  */
 
 import { closesFence, openingFence, splitLines, type OpenFence } from './markdownLines.js';
@@ -15,15 +16,11 @@ export interface PendingDecision {
   line: number;
 }
 
-/** First-token values that mean "still pending". Changing this list is a deliberate behavior change. */
-const PENDING_WORDS: ReadonlySet<string> = new Set([
-  'pending-pm',
-  'pending_pm',
-  'pending',
-  'tbd',
-  'undecided',
-  'open',
-]);
+/** Values that mean the PM owes an answer. Changing this list is a deliberate behavior change. */
+const PENDING_PM_WORDS: ReadonlySet<string> = new Set(['pending-pm', 'pending_pm']);
+
+/** Values that mean the item is unsettled and the agent decides it. */
+const UNDECIDED_WORDS: ReadonlySet<string> = new Set(['pending', 'tbd', 'undecided', 'open']);
 
 /** Reported when a status line precedes every heading. */
 const NO_HEADING = '(no heading)';
@@ -34,6 +31,7 @@ const BLOCKQUOTE_PREFIX = /^(?:\s*>)+/;
 // Label only: optional bullet, optional emphasis, `status`, colon. The rest of the line is free text.
 const STATUS_LABEL = /^(?:[-*+]\s+)?[*_]{0,2}status[*_]{0,2}\s*:/i;
 const STATUS_TOKEN = /^[A-Za-z0-9_-]+/;
+const SPACED_PENDING_PM = /^pending\s+pm\b/i;
 const LEADING_NOISE = /^[\s*_]+/;
 
 /** Index of the first line after a leading frontmatter block, or 0 when there is none. */
@@ -51,11 +49,22 @@ function statusToken(line: string): string | null {
   const label = STATUS_LABEL.exec(text);
   if (!label) return null;
   const value = text.slice(label[0].length).replace(LEADING_NOISE, '');
+  if (SPACED_PENDING_PM.test(value)) return 'pending-pm';
   return STATUS_TOKEN.exec(value)?.[0].toLowerCase() ?? '';
 }
 
-/** Every status line in the design whose value is a pending word, each named by its nearest heading. */
+/** Status lines in the design that wait on the PM, each named by its nearest heading. */
 export function findPendingDecisions(text: string): PendingDecision[] {
+  return findStatusLines(text, PENDING_PM_WORDS);
+}
+
+/** Status lines left unsettled that the agent decides itself. */
+export function findUndecidedItems(text: string): PendingDecision[] {
+  return findStatusLines(text, UNDECIDED_WORDS);
+}
+
+/** Every status line outside frontmatter and fences whose value is in `words`. */
+function findStatusLines(text: string, words: ReadonlySet<string>): PendingDecision[] {
   const lines = splitLines(text);
   const pending: PendingDecision[] = [];
   let heading = NO_HEADING;
@@ -76,7 +85,7 @@ export function findPendingDecisions(text: string): PendingDecision[] {
       continue;
     }
     const token = statusToken(line);
-    if (token !== null && PENDING_WORDS.has(token)) {
+    if (token !== null && words.has(token)) {
       pending.push({ heading, line: i + 1 });
     }
   }

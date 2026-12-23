@@ -70,7 +70,7 @@ const findingsFor = async (fx: Fixture, config?: ReturnType<typeof makeStubConfi
 describe('ConsistencyChecker — pending-decision rule (slice 245)', () => {
   it('gives one non-blocking warning naming every pending decision', async () => {
     const fx = makeFixture();
-    writeFileSync(join(fx.userDir, 'slices', '5-slice.first.md'), designText('pending-pm', 'tbd'));
+    writeFileSync(join(fx.userDir, 'slices', '5-slice.first.md'), designText('pending-pm', 'pending_pm'));
 
     const findings = await findingsFor(fx, makeStubConfig(GATE_ON));
 
@@ -79,6 +79,20 @@ describe('ConsistencyChecker — pending-decision rule (slice 245)', () => {
     expect(findings[0].fixable).toBe(false);
     expect(findings[0].description).toContain('D1 — Question 1');
     expect(findings[0].description).toContain('D2 — Question 2');
+  });
+
+  it('tells the agent to decide open items instead of calling them PM decisions', async () => {
+    const fx = makeFixture();
+    writeFileSync(join(fx.userDir, 'slices', '5-slice.first.md'), designText('tbd'));
+    const checker = new ConsistencyChecker(introspectorFor(fx.planPath), makeStubConfig(GATE_ON));
+    const { findings } = await checker.checkAll(projectFor(fx.root));
+
+    expect(findings.filter((f) => f.rule === RULE)).toEqual([]);
+    const undecided = findings.filter((f) => f.rule === 'undecided-item');
+    expect(undecided).toHaveLength(1);
+    expect(undecided[0].severity).toBe('warning');
+    expect(undecided[0].description).toContain('D1 — Question 1');
+    expect(undecided[0].suggestedFix).toContain('Decide');
   });
 
   it('gives no finding when nothing is pending', async () => {

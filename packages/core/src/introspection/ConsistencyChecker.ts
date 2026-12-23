@@ -26,7 +26,8 @@ import { applyArchiveDevlogFix } from './archiveDevlogFix.js';
 import { ARCHIVE_DEVLOG_ACTION, devlogSizeFindings } from './devlogSizeFinding.js';
 import { resolveInitiativePlanPath } from './ArtifactIntrospector.js';
 import type { ConfigManager } from '../config/ConfigManager.js';
-import { isDecisionGateEnabled, readPendingDecisions } from '../schema/decisionGate.js';
+import { isDecisionGateEnabled, readDesignDecisions } from '../schema/decisionGate.js';
+import type { PendingDecision } from '../schema/pendingDecisions.js';
 import { CONFIG_KEYS, ConfigScope } from '../config/ConfigKeys.js';
 import { getProjectConfigPath, getProjectPersonalConfigPath } from '../config/configPaths.js';
 import {
@@ -60,6 +61,7 @@ function extractSliceIndex(fileSlice: string | undefined): number | null {
 
 /** Rule id of the pending-PM-decision finding. */
 const PENDING_DECISION_RULE = 'pending-decision';
+const UNDECIDED_ITEM_RULE = 'undecided-item';
 
 /**
  * Compares related artifact states within a project and flags mismatches.
@@ -639,8 +641,9 @@ export class ConsistencyChecker {
   }
 
   /**
-   * Rule: slice design has decisions still pending PM confirmation. Reported only (warning);
-   * the navigator, not the checker, blocks. No config means the gate is off.
+   * Rules: slice design has decisions pending PM confirmation, or items left for the agent
+   * to decide. Reported only (warning); the navigator, not the checker, blocks, and only on
+   * the former. No config means the gate is off.
    */
   private async pendingDecisionFindings(
     projectPath: string,
@@ -649,17 +652,33 @@ export class ConsistencyChecker {
   ): Promise<ConsistencyFinding[]> {
     if (!this.config || !(await isDecisionGateEnabled(this.config))) return [];
     try {
-      const pending = await readPendingDecisions(join(projectPath, sliceDesignRel));
-      if (pending.length === 0) return [];
-      const listed = pending.map((d) => `${d.heading} (line ${d.line})`).join('; ');
-      return [{
-        rule: PENDING_DECISION_RULE,
-        severity: 'warning',
-        location: sliceDesignRel,
-        description: `Slice ${sliceIndex} design has ${pending.length} decision${pending.length !== 1 ? 's' : ''} pending PM confirmation: ${listed}`,
-        suggestedFix: `Resolve each with the PM and set its status line to decided in ${sliceDesignRel}`,
-        fixable: false,
-      }];
+      const { pending, undecided } = await readDesignDecisions(join(projectPath, sliceDesignRel));
+      const findings: ConsistencyFinding[] = [];
+      const warn = (rule: string, items: PendingDecision[], what: string, suggestedFix: string) => {
+        if (items.length === 0) return;
+        const listed = items.map((d) => `${d.heading} (line ${d.line})`).join('; ');
+        findings.push({
+          rule,
+          severity: 'warning',
+          location: sliceDesignRel,
+          description: `Slice ${sliceIndex} design has ${items.length} ${what}: ${listed}`,
+          suggestedFix,
+          fixable: false,
+        });
+      };
+      warn(
+        PENDING_DECISION_RULE,
+        pending,
+        `decision${pending.length !== 1 ? 's' : ''} pending PM confirmation`,
+        `Decide in-slice items yourself, ask the PM only for one of the BLOCKED reasons, and set each status line to decided in ${sliceDesignRel}`,
+      );
+      warn(
+        UNDECIDED_ITEM_RULE,
+        undecided,
+        `undecided item${undecided.length !== 1 ? 's' : ''}`,
+        `Decide each item yourself and set its status line to decided in ${sliceDesignRel}`,
+      );
+      return findings;
     } catch (err) {
       // Per-slice catch so one unreadable design degrades to a finding and the run continues;
       // the same reason safeEvaluateGate catches. The read error itself is reported, not dropped.

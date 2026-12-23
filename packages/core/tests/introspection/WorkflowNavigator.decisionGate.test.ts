@@ -58,10 +58,16 @@ describe('WorkflowNavigator — decision gate (slice 245)', () => {
     });
 
     it('pluralizes the summary for several decisions', async () => {
-      await writeDesign(`${designText('open')}### D2 — Another\nStatus: tbd\n`);
+      await writeDesign(`${designText('pending-pm')}### D2 — Another\nStatus: pending_pm\n`);
       const next = await new WorkflowNavigator(makeStubConfig(GATE_ON)).getNext(project());
       expect(next.pendingDecisions).toHaveLength(2);
       expect(next.summary).toBe('Blocked — slice 500 has 2 pending PM decisions');
+    });
+
+    it('does not block on an open item the agent can decide', async () => {
+      await writeDesign(designText('open'));
+      const next = await new WorkflowNavigator(makeStubConfig(GATE_ON)).getNext(project());
+      expect(next.pendingDecisions).toBeUndefined();
     });
 
     it('with a task file of zero tasks', async () => {

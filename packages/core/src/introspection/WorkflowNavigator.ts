@@ -394,7 +394,7 @@ export class WorkflowNavigator {
       const listed = decisions.map((d) => `${d.heading} (line ${d.line})`).join('; ');
       return enrich({
         recommendation: DECISION_GATE_RECOMMENDATION,
-        rationale: `Slice ${sliceLabel} design has ${count} decision${count !== 1 ? 's' : ''} pending PM confirmation: ${listed}. Resolve each with the PM and set its status line to decided before task breakdown.`,
+        rationale: `Slice ${sliceLabel} design has ${count} decision${count !== 1 ? 's' : ''} pending PM confirmation: ${listed}. Decide in-slice items yourself; ask the PM only for one of the BLOCKED reasons. Set each status line to decided before task breakdown.`,
         slice: project.fileSlice,
         phase: 'Phase 4: Slice Design',
         summary: `Blocked — slice ${sliceLabel} has ${count} pending PM decision${count !== 1 ? 's' : ''}`,

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findPendingDecisions } from '../../src/schema/pendingDecisions.js';
+import { findPendingDecisions, findUndecidedItems } from '../../src/schema/pendingDecisions.js';
 import { VALID_STATUSES } from '../../src/schema/frontmatterSchema.js';
 import {
   GUIDE_RELATIVE_PATH,
@@ -18,14 +18,7 @@ function designWith(statusLine: string): string {
 
 describe('findPendingDecisions — blocks', () => {
   // Pins the pending-word list. Widening or narrowing it is a deliberate behavior change.
-  it.each([
-    'pending-pm',
-    'pending_pm',
-    'pending',
-    'tbd',
-    'undecided',
-    'open',
-  ])('blocks on the word %s', (word) => {
+  it.each(['pending-pm', 'pending_pm'])('blocks on the word %s', (word) => {
     expect(findPendingDecisions(designWith(`Status: ${word}`))).toHaveLength(1);
   });
 
@@ -35,7 +28,7 @@ describe('findPendingDecisions — blocks', () => {
     ['prose after the word', 'Status: Pending-PM — waiting on PM'],
     ['trailing emphasis', 'Status: pending-pm*'],
     ['two-word form', 'Status: pending pm'],
-    ['uppercase word', 'Status: TBD'],
+    ['uppercase word', 'Status: PENDING-PM'],
     ['bold label', '**Status:** pending-pm'],
     ['bold label, colon outside', '**Status**: pending-pm'],
     ['underscore emphasis', '__Status:__ pending-pm'],
@@ -95,6 +88,18 @@ describe('findPendingDecisions — does not block', () => {
   });
 });
 
+describe('findUndecidedItems — left for the agent to decide', () => {
+  it.each(['pending', 'tbd', 'undecided', 'open', 'TBD'])('reports %s without blocking', (word) => {
+    const text = designWith(`Status: ${word}`);
+    expect(findPendingDecisions(text)).toEqual([]);
+    expect(findUndecidedItems(text)).toEqual([{ heading: 'D1 — Example', line: 4 }]);
+  });
+
+  it.each(['pending-pm', 'pending pm', 'decided'])('leaves %s alone', (word) => {
+    expect(findUndecidedItems(designWith(`Status: ${word}`))).toEqual([]);
+  });
+});
+
 describe('findPendingDecisions — attribution', () => {
   it('names each pending decision by its own heading and line', () => {
     const text = [
@@ -103,7 +108,7 @@ describe('findPendingDecisions — attribution', () => {
       '### D2 — Second',
       'Status: decided',
       '### D3 — Third',
-      'Status: tbd',
+      'Status: pending_pm',
     ].join('\n');
     expect(findPendingDecisions(text)).toEqual([
       { heading: 'D1 — First', line: 2 },
@@ -112,7 +117,7 @@ describe('findPendingDecisions — attribution', () => {
   });
 
   it('tells duplicate headings apart by line', () => {
-    const text = ['### Same', 'Status: open', '### Same', 'Status: open'].join('\n');
+    const text = ['### Same', 'Status: pending-pm', '### Same', 'Status: pending-pm'].join('\n');
     expect(findPendingDecisions(text)).toEqual([
       { heading: 'Same', line: 2 },
       { heading: 'Same', line: 4 },
