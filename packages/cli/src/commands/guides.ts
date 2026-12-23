@@ -206,9 +206,9 @@ function describePreview(preview: GuidePreview): string {
 }
 
 /**
- * Show what the update would change, then ask. EOF or a closed stdin answers
- * no (askConfirmation), so an unattended run declines rather than proceeds;
- * --yes is the way to run unattended.
+ * Show what the update would change, then ask. With no terminal,
+ * askConfirmation throws, so an unattended run fails; --yes is the way to run
+ * unattended.
  */
 async function confirmPreview(preview: GuidePreview, versions: GuideVersionChange): Promise<boolean> {
   console.log(`Guide update: ${versions.from ?? 'unknown'} → ${versions.to}`);

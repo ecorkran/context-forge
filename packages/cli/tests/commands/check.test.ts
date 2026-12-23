@@ -303,7 +303,8 @@ describe('cf check', () => {
     mockGetById.mockResolvedValue(sampleProject);
     mockCheckAll.mockResolvedValue(findingsResult);
 
-    // Simulate user declining
+    // Simulate user declining at a terminal
+    Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true });
     mockQuestion.mockImplementation((_prompt: string, cb: (answer: string) => void) => cb('n'));
 
     const program = createProgram();

@@ -221,7 +221,8 @@ Continue? (y/N)
 
 Answering anything but `y` leaves the guide and git untouched. `--yes` skips the
 question (and the branch-guard question too). With no terminal to ask on, such as
-a closed stdin, the answer is no, so unattended runs need `--yes`. When nothing
+in an agent or CI shell, every confirming command exits non-zero and applies
+nothing, so unattended runs need `--yes`. When nothing
 differs, it prints `Guide is already up to date` and changes nothing. The
 `guide_update` MCP tool has no prompt: it applies the update and returns the same
 counts as `preview` (`unchanged: true` when nothing differed); the swap is one

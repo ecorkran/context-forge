@@ -143,6 +143,8 @@ function errText(): string {
 
 function resetMocks(): void {
   vi.clearAllMocks();
+  // Vitest has no terminal; the overwrite prompt only asks on one.
+  Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true });
   mockInstallIde.mockImplementation(() => ({ exitCode: 0 }));
   rulesExcludeByRoot.clear();
   mockDetect.mockResolvedValue({ installed: true });
