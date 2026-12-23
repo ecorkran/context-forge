@@ -13,5 +13,6 @@ description: Build and load a Context Forge context prompt. Use when the user as
    `Context loaded: {project} | {phase} | {slice}` — take the three values
    from the command's output.
 5. Follow the instruction prompt contained in the generated context.
-6. If the instruction prompt contains a STOP condition, STOP — do not begin
-   work; request the required input instead.
+6. Where the instruction prompt states a condition under which to stop,
+   stop only if that condition is actually met, and request the input it
+   names.

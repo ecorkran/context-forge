@@ -14,3 +14,5 @@ description: Get or list Context Forge prompt templates. Use when the user asks 
    context and immediately begin the work it describes. Confirm receipt
    with exactly one line: `Received prompt: {phase name}` — take the phase
    name from the command's output.
+5. Where the template states a condition under which to stop, stop only if
+   that condition is actually met.

@@ -4,6 +4,6 @@ argument-hint: [--phase <phase>] [--slice <slice>]
 allowed-tools: Bash(cf:*)
 ---
 
-Use the following as your working context. Confirm receipt with a one-line summary: "Context loaded: {project} | {phase} | {slice}" — then follow the instruction prompt. If the instruction prompt contains a STOP condition, STOP — do not begin work.
+Use the following as your working context. Confirm receipt with a one-line summary: "Context loaded: {project} | {phase} | {slice}" — then follow the instruction prompt. Where it states a condition under which to stop, stop only if that condition is actually met.
 
 !`cf build $ARGUMENTS --json`
