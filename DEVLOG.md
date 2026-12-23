@@ -2,7 +2,7 @@
 docType: devlog
 project: context-forge
 dateCreated: 20260131
-dateUpdated: 20261214
+dateUpdated: 20261223
 ---
 
 # Development Log
@@ -13,6 +13,14 @@ Format: `## YYYY-MM-DD` followed by brief notes (1-3 lines per session).
 Tags noted as `Tags: @scope/pkg@version` when versions are bumped.
 
 ---
+
+## 20261223
+
+### Release 0.19.35
+
+- **Contents:** `git.pull_requests` setting (#155); fixes #150, #151, #152, #153; guide v0.22.32. Closed #154 as not planned. Filed ai-project-guide#55 for the pull request rules.
+
+Tags: @context-forge/core@0.19.35, @context-forge/cli@0.19.35, @context-forge/mcp@0.19.35, @context-forge/context-forge@0.19.35
 
 ## 20261214
 

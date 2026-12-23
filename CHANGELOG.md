@@ -15,6 +15,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.35] - 20261223
+
+### Added
+- `git.pull_requests` config key: `none` (default), `fixes` or `all`. With ai-project-guide v0.22.32, `fixes` sends code changes outside a slice through a reviewed pull request. `all` is not supported yet (#155).
+
+### Fixed
+- `cf check --fix` moves an initiative or slice plan from `not_started` to `in_progress` once slices are done (#150).
+- The decision gate blocks only on `pending-pm`. `pending`, `tbd`, `undecided` and `open` are reported as `undecided-item` for the agent to decide (#151).
+- `/cf:build` and `/cf:prompt` (and the Codex skills) stop on a STOP condition only when it is met (#152).
+- A confirmation prompt with no terminal now exits 1 and applies nothing, instead of exiting 0. Unattended runs need `--yes`; piping `y` no longer works (#153).
+
 ## [0.19.34] - 20261214
 
 ### Fixed
