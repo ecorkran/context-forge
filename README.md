@@ -437,7 +437,21 @@ Three interfaces — use whichever fits your workflow:
 | `workflow.auto_advance` | shared | Auto-advance to the next slice when the current one completes. |
 | `guide.auto_update` | shared | Auto-update the AI project guide. |
 
-Full key reference and precedence rules: [Review Gating](docs/REVIEW-GATING.md) and `cf config --help`.
+`cf config get` shows every key with its description. Review gating keys and precedence rules: [Review Gating](docs/REVIEW-GATING.md).
+
+##### Pull requests for fixes
+
+Fixes and small features done outside a slice normally go straight to the target branch with no review. `git.pull_requests` sends them through a reviewed pull request instead:
+
+```bash
+cf config set git.pull_requests fixes
+```
+
+- `none` (default): commit to the target branch.
+- `fixes`: the agent branches, opens a pull request, has it reviewed (`sq review pr` or your own reviewer), fixes the real findings, and merges once the verdict clears `workflow.review_threshold` and CI is green. Setting this authorizes the agent to push the target branch and merge, `main` included.
+- `all`: not supported yet.
+
+Slice work, docs and release commits are unaffected. The setting is per project, stored in `.context-forge.toml`. It needs a GitHub remote and a signed-in `gh`. `cf` only stores it; the rules agents follow come from the guide, so after upgrading an existing project run `cf guides update` and `cf setup-ide`.
 
 ##### Permissiveness
 
