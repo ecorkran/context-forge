@@ -425,7 +425,7 @@ Three interfaces — use whichever fits your workflow:
 
 | Key | Scope | Purpose |
 |-----|-------|---------|
-| `git.pull_requests` | shared | Which work goes through a reviewed pull request: `none` (default), `fixes` (code changes outside a slice; agents push the target and merge once the review passes) or `all` (not supported yet). |
+| `git.pull_requests` | shared | Which work goes through a reviewed pull request: `none`, `fixes` (default; code changes outside a slice; agents push the target and merge once the review passes) or `all` (not supported yet). |
 | `git.integration_branch` | personal | Long-lived branch that work branches fork from and merge into instead of `main` (e.g. `dev/erik`). Changes git topology, not just names. |
 | `workflow.review_enabled` | shared | Turn on review gating (off by default). |
 | `workflow.decision_gate_enabled` | shared | Block design validation and `cf next` on pending PM decisions (on by default). |
@@ -441,17 +441,18 @@ Three interfaces — use whichever fits your workflow:
 
 ##### Pull requests for fixes
 
-Fixes and small features done outside a slice normally go straight to the target branch with no review. `git.pull_requests` sends them through a reviewed pull request instead:
+Fixes and small features done outside a slice go through a reviewed pull request by default. To commit them straight to the target branch with no review instead:
 
 ```bash
-cf config set git.pull_requests fixes
+cf config set git.pull_requests none            # this project
+cf config set git.pull_requests none --global   # every project on this machine
 ```
 
-- `none` (default): commit to the target branch.
-- `fixes`: the agent branches, opens a pull request, has it reviewed (`sq review pr` or your own reviewer), fixes the real findings, and merges once the verdict clears `workflow.review_threshold` and CI is green. Setting this authorizes the agent to push the target branch and merge, `main` included.
+- `none`: commit to the target branch.
+- `fixes` (default): the agent branches, opens a pull request, has it reviewed (`sq review pr` or your own reviewer), fixes the real findings, and merges once the verdict clears `workflow.review_threshold` and CI is green. This authorizes the agent to push the target branch and merge, `main` included.
 - `all`: not supported yet.
 
-Slice work, docs and release commits are unaffected. The setting is per project, stored in `.context-forge.toml`. It needs a GitHub remote and a signed-in `gh`. `cf` only stores it; the rules agents follow come from the guide, so after upgrading an existing project run `cf guides update` and `cf setup-ide`.
+Slice work, docs and release commits are unaffected. A project's value is stored in `.context-forge.toml`. `fixes` needs a GitHub remote and a signed-in `gh`. `cf` only stores it; the rules agents follow come from the guide, so after upgrading an existing project run `cf guides update` and `cf setup-ide`.
 
 ##### Permissiveness
 

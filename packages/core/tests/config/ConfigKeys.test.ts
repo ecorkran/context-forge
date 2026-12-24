@@ -56,8 +56,8 @@ describe('workflow.setup_ci_offer', () => {
 describe('git.pull_requests', () => {
   const def = CONFIG_KEYS['git.pull_requests'];
 
-  it('is a shared key that defaults to none', () => {
-    expect(def.default).toBe('none');
+  it('is a shared key that defaults to fixes', () => {
+    expect(def.default).toBe('fixes');
     expect(def.scope).toBe('shared');
   });
 
