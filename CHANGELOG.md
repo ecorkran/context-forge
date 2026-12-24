@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.36] - 20261224
+
 ### Changed
 - `git.pull_requests` now defaults to `fixes`: code changes outside a slice go through a reviewed pull request, and agents push the target and merge. Needs a GitHub remote; `cf config set git.pull_requests none` turns it off.
 
