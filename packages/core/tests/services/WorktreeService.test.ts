@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { ProjectData, CreateProjectData, UpdateProjectData } from '../../src/types/project.js';
-import type { IProjectStore } from '../../src/storage/interfaces.js';
+import type { IProjectStore, ProjectChange } from '../../src/storage/interfaces.js';
 import type { WorktreeContext } from '../../src/types/worktree.js';
 import { RangeRestoreSkipReason } from '../../src/types/worktree.js';
 import { WorktreeService } from '../../src/services/WorktreeService.js';
@@ -41,6 +41,13 @@ class MockProjectStore implements IProjectStore {
       ...updates,
       updatedAt: new Date().toISOString(),
     };
+  }
+
+  async updateWith(id: string, change: ProjectChange): Promise<ProjectData> {
+    const current = await this.getById(id);
+    if (!current) throw new Error(`Project not found: ${id}`);
+    await this.update(id, change(current));
+    return (await this.getById(id)) as ProjectData;
   }
 
   async delete(id: string): Promise<void> {

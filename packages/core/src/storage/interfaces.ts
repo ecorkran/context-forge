@@ -15,11 +15,19 @@ export interface IStorageService {
   exists(filename: string): Promise<boolean>;
 }
 
+/** Builds an update from the current record. Synchronous, to keep the lock short. */
+export type ProjectChange = (current: ProjectData) => UpdateProjectData;
+
 /** High-level project CRUD store. */
 export interface IProjectStore {
   getAll(): Promise<ProjectData[]>;
   getById(id: string): Promise<ProjectData | undefined>;
   create(data: CreateProjectData): Promise<ProjectData>;
   update(id: string, updates: UpdateProjectData): Promise<void>;
+  /**
+   * Update from the stored record: `change` receives it as it is under the write
+   * lock. Use this whenever the new value is built from the old one.
+   */
+  updateWith(id: string, change: ProjectChange): Promise<ProjectData>;
   delete(id: string): Promise<void>;
 }

@@ -167,7 +167,6 @@ export class WorktreeService {
     input: CreateWorktreeInput,
   ): Promise<{ worktree: WorktreeContext; migrated: boolean; overlaps: IndexRangeOverlap[]; chopWarning?: string }> {
     validateIndexRange(input.indexRange);
-    const project = await this.getProjectOrThrow(projectId);
 
     const newWorktree: WorktreeContext = {
       id: generateWorktreeId(),
@@ -180,47 +179,49 @@ export class WorktreeService {
       isDefault: false,
     };
 
-    const isFirstWorktree = !project.worktrees || project.worktrees.length === 0;
     let migrated = false;
     let chopWarning: string | undefined;
 
-    if (isFirstWorktree && hasWorkflowFields(project)) {
-      // Forward migration: move existing workflow fields into a "default" worktree
-      const defaultWorktree: WorktreeContext = {
-        id: generateWorktreeId(),
-        name: DEFAULT_WORKTREE_NAME,
-        indexRange: [100, 799],
-        worktreePath: project.projectPath,
-        isDefault: true,
-        ...mapProjectToWorktree(project),
-      };
+    await this.store.updateWith(projectId, (project) => {
+      const isFirstWorktree = !project.worktrees || project.worktrees.length === 0;
+      if (isFirstWorktree && hasWorkflowFields(project)) {
+        // Forward migration: move existing workflow fields into a "default" worktree
+        const defaultWorktree: WorktreeContext = {
+          id: generateWorktreeId(),
+          name: DEFAULT_WORKTREE_NAME,
+          indexRange: [100, 799],
+          worktreePath: project.projectPath,
+          isDefault: true,
+          ...mapProjectToWorktree(project),
+        };
 
-      const worktrees = [defaultWorktree, newWorktree];
-      const chopResult = input.override
-        ? { chopped: false }
-        : this.chopDefaultRange(worktrees, project.name, input.indexRange, newWorktree.id);
-      const clearedFields = {
-        developmentPhase: '',
-        fileSlice: '',
-        fileTasks: '',
-        instruction: '',
-        workType: undefined as 'start' | 'continue' | undefined,
-        fileArch: '',
-        fileSlicePlan: '',
-      };
+        const worktrees = [defaultWorktree, newWorktree];
+        const chopResult = input.override
+          ? { chopped: false }
+          : this.chopDefaultRange(worktrees, project.name, input.indexRange, newWorktree.id);
+        const clearedFields = {
+          developmentPhase: '',
+          fileSlice: '',
+          fileTasks: '',
+          instruction: '',
+          workType: undefined as 'start' | 'continue' | undefined,
+          fileArch: '',
+          fileSlicePlan: '',
+        };
 
-      await this.store.update(projectId, { ...clearedFields, worktrees });
-      migrated = true;
-      chopWarning = chopResult.warning;
-    } else {
-      // No migration needed: just append
-      const worktrees = [...(project.worktrees ?? []), newWorktree];
-      const chopResult = input.override
-        ? { chopped: false }
-        : this.chopDefaultRange(worktrees, project.name, input.indexRange, newWorktree.id);
-      await this.store.update(projectId, { worktrees });
-      chopWarning = chopResult.warning;
-    }
+        migrated = true;
+        chopWarning = chopResult.warning;
+        return { ...clearedFields, worktrees };
+      } else {
+        // No migration needed: just append
+        const worktrees = [...(project.worktrees ?? []), newWorktree];
+        const chopResult = input.override
+          ? { chopped: false }
+          : this.chopDefaultRange(worktrees, project.name, input.indexRange, newWorktree.id);
+        chopWarning = chopResult.warning;
+        return { worktrees };
+      }
+    });
 
     const overlaps = await this.findOverlaps(projectId, input.indexRange, newWorktree.id);
     return { worktree: newWorktree, migrated, overlaps, chopWarning };
@@ -239,45 +240,49 @@ export class WorktreeService {
       validateIndexRange(updates.indexRange);
     }
 
-    const project = await this.getProjectOrThrow(projectId);
-    const worktrees = [...(project.worktrees ?? [])];
-    const index = worktrees.findIndex((wt) => wt.id === worktreeId);
+    let result: (WorktreeContext & { chopWarning?: string }) | undefined;
+    await this.store.updateWith(projectId, (project) => {
+      const worktrees = [...(project.worktrees ?? [])];
+      const index = worktrees.findIndex((wt) => wt.id === worktreeId);
 
-    if (index === -1) {
-      throw new Error(`Worktree not found: ${worktreeId}`);
-    }
-
-    const original = worktrees[index];
-    // id and isDefault are pinned: a stray runtime key in `updates` cannot change them.
-    const updated: WorktreeContext = {
-      ...original,
-      ...updates,
-      id: worktreeId,
-      isDefault: original.isDefault,
-    };
-    worktrees[index] = updated;
-
-    let chopWarning: string | undefined;
-    if (updates.indexRange) {
-      if (updates.rangeOverride === true) {
-        // Explicit override — skip chop
-      } else {
-        const chopResult = this.chopDefaultRange(worktrees, project.name, updates.indexRange, worktreeId);
-        chopWarning = chopResult.warning;
-        // Clear rangeOverride if previously set and not explicitly re-enabled
-        if (original.rangeOverride === true) {
-          updated.rangeOverride = undefined;
-          worktrees[index] = updated;
-        }
+      if (index === -1) {
+        throw new Error(`Worktree not found: ${worktreeId}`);
       }
-    } else if (updates.rangeOverride !== undefined) {
-      // Allow toggling override without changing range
-      updated.rangeOverride = updates.rangeOverride || undefined;
-      worktrees[index] = updated;
-    }
 
-    await this.store.update(projectId, { worktrees });
-    return { ...updated, chopWarning };
+      const original = worktrees[index];
+      // id and isDefault are pinned: a stray runtime key in `updates` cannot change them.
+      const updated: WorktreeContext = {
+        ...original,
+        ...updates,
+        id: worktreeId,
+        isDefault: original.isDefault,
+      };
+      worktrees[index] = updated;
+
+      let chopWarning: string | undefined;
+      if (updates.indexRange) {
+        if (updates.rangeOverride === true) {
+          // Explicit override — skip chop
+        } else {
+          const chopResult = this.chopDefaultRange(worktrees, project.name, updates.indexRange, worktreeId);
+          chopWarning = chopResult.warning;
+          // Clear rangeOverride if previously set and not explicitly re-enabled
+          if (original.rangeOverride === true) {
+            updated.rangeOverride = undefined;
+            worktrees[index] = updated;
+          }
+        }
+      } else if (updates.rangeOverride !== undefined) {
+        // Allow toggling override without changing range
+        updated.rangeOverride = updates.rangeOverride || undefined;
+        worktrees[index] = updated;
+      }
+
+      result = { ...updated, chopWarning };
+      return { worktrees };
+    });
+    // updateWith either ran the change or threw.
+    return result!;
   }
 
   /**
@@ -291,42 +296,42 @@ export class WorktreeService {
     projectId: string,
     worktreeId: string,
   ): Promise<RemoveWorktreeResult> {
-    const project = await this.getProjectOrThrow(projectId);
-    const worktrees = project.worktrees ?? [];
-    const target = worktrees.find((wt) => wt.id === worktreeId);
+    let result: RemoveWorktreeResult | undefined;
+    await this.store.updateWith(projectId, (project) => {
+      const worktrees = project.worktrees ?? [];
+      const target = worktrees.find((wt) => wt.id === worktreeId);
 
-    if (!target) {
-      throw new Error(`Worktree not found: ${worktreeId}`);
-    }
+      if (!target) {
+        throw new Error(`Worktree not found: ${worktreeId}`);
+      }
 
-    const remaining = worktrees.filter((wt) => wt.id !== worktreeId);
+      const remaining = worktrees.filter((wt) => wt.id !== worktreeId);
 
-    if (remaining.length === 0) {
-      // Reverse migration: restore workflow fields to project, remove worktrees
-      const restoredFields = mapWorktreeToProject(target);
-      await this.store.update(projectId, {
-        ...restoredFields,
-        worktrees: undefined,
-      });
-      return { removed: target, migrated: true };
-    }
+      if (remaining.length === 0) {
+        // Reverse migration: restore workflow fields to project, remove worktrees
+        result = { removed: target, migrated: true };
+        return { ...mapWorktreeToProject(target), worktrees: undefined };
+      }
 
-    // One write: the removal and any range change land together or not at all.
-    const outcome = this.restoreDefaultRange(remaining, target, project.name);
-    await this.store.update(projectId, { worktrees: remaining });
-    return {
-      removed: target,
-      migrated: false,
-      ...(outcome.kind === 'restored'
-        ? { restoredRange: outcome.range, defaultWorktree: outcome.defaultWorktree }
-        : {}),
-      ...(outcome.kind === 'skipped'
-        ? {
-            rangeNotRestored: { reason: outcome.reason, defaultRange: outcome.defaultRange },
-            defaultWorktree: outcome.defaultWorktree,
-          }
-        : {}),
-    };
+      // One write: the removal and any range change land together or not at all.
+      const outcome = this.restoreDefaultRange(remaining, target, project.name);
+      result = {
+        removed: target,
+        migrated: false,
+        ...(outcome.kind === 'restored'
+          ? { restoredRange: outcome.range, defaultWorktree: outcome.defaultWorktree }
+          : {}),
+        ...(outcome.kind === 'skipped'
+          ? {
+              rangeNotRestored: { reason: outcome.reason, defaultRange: outcome.defaultRange },
+              defaultWorktree: outcome.defaultWorktree,
+            }
+          : {}),
+      };
+      return { worktrees: remaining };
+    });
+    // updateWith either ran the change or threw.
+    return result!;
   }
 
   /**

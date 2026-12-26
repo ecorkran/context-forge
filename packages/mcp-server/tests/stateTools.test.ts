@@ -16,7 +16,13 @@ vi.mock('@context-forge/core/node', () => ({
   FileProjectStore: vi.fn().mockImplementation(() => ({
     getById: mockGetById,
     getAll: vi.fn().mockResolvedValue([]),
-    update: mockUpdate,
+    // Runs the change against the stored record, as the real store does under its lock.
+    updateWith: async (id: string, change: (current: ProjectData) => Partial<ProjectData>) => {
+      const current = (await mockGetById(id)) as ProjectData;
+      const changes = change(current);
+      await mockUpdate(id, changes);
+      return { ...current, ...changes };
+    },
   })),
   ConfigManager: vi.fn().mockImplementation(() => ({
     get: mockConfigGet,
@@ -84,14 +90,7 @@ describe('context_summarize', () => {
   });
 
   it('returns updated project as JSON after updating recentEvents', async () => {
-    const updatedProject = {
-      ...MOCK_PROJECT,
-      customData: { ...MOCK_PROJECT.customData, recentEvents: 'Completed auth implementation' },
-      updatedAt: '2026-02-20T10:00:00.000Z',
-    };
-
-    // First getById: existence check; second: read-back after update
-    mockGetById.mockResolvedValueOnce(MOCK_PROJECT).mockResolvedValueOnce(updatedProject);
+    mockGetById.mockResolvedValue(MOCK_PROJECT);
     mockUpdate.mockResolvedValue(undefined);
 
     const result = await client.callTool({
@@ -108,7 +107,7 @@ describe('context_summarize', () => {
   });
 
   it('preserves other customData fields (availableTools) during update', async () => {
-    mockGetById.mockResolvedValueOnce(MOCK_PROJECT).mockResolvedValueOnce(MOCK_PROJECT);
+    mockGetById.mockResolvedValue(MOCK_PROJECT);
     mockUpdate.mockResolvedValue(undefined);
 
     await client.callTool({
@@ -127,7 +126,7 @@ describe('context_summarize', () => {
   });
 
   it('updates additionalNotes when provided', async () => {
-    mockGetById.mockResolvedValueOnce(MOCK_PROJECT).mockResolvedValueOnce(MOCK_PROJECT);
+    mockGetById.mockResolvedValue(MOCK_PROJECT);
     mockUpdate.mockResolvedValue(undefined);
 
     await client.callTool({
@@ -149,7 +148,7 @@ describe('context_summarize', () => {
   });
 
   it('does not modify additionalNotes when not provided', async () => {
-    mockGetById.mockResolvedValueOnce(MOCK_PROJECT).mockResolvedValueOnce(MOCK_PROJECT);
+    mockGetById.mockResolvedValue(MOCK_PROJECT);
     mockUpdate.mockResolvedValue(undefined);
 
     await client.callTool({

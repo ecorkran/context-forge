@@ -53,16 +53,14 @@ export function registerStateTools(server: McpServer): void {
         }
 
         // Merge customData: preserve existing fields, overlay summary + optional additionalNotes
-        const mergedCustomData = {
-          ...existing.customData,
-          recentEvents: summary,
-          ...(additionalNotes !== undefined && { additionalNotes }),
-        };
+        const updated = await store.updateWith(resolvedId, (current) => ({
+          customData: {
+            ...current.customData,
+            recentEvents: summary,
+            ...(additionalNotes !== undefined && { additionalNotes }),
+          },
+        }));
 
-        await store.update(resolvedId, { customData: mergedCustomData });
-
-        // Read back updated project
-        const updated = await store.getById(resolvedId);
         return jsonResult(updated);
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error);

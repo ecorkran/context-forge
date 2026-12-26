@@ -6,8 +6,9 @@ import type {
   CreateProjectData,
   UpdateProjectData,
 } from '../types/project.js';
-import type { IProjectStore } from './interfaces.js';
+import type { IProjectStore, ProjectChange } from './interfaces.js';
 import { FileStorageService } from './FileStorageService.js';
+import { withFileLock } from './fileLock.js';
 import { getStoragePath, getLegacyElectronPath } from './storagePaths.js';
 import { markLegacyDefaultWorktree } from '../utils/defaultWorktree.js';
 
@@ -33,6 +34,14 @@ function migrateDefaultWorktreeMarker(project: ProjectData, projectsJsonPath: st
 
 function generateProjectId(): string {
   return `project_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+}
+
+function findIndexOrThrow(all: ProjectData[], id: string): number {
+  const index = all.findIndex((p) => p.id === id);
+  if (index === -1) {
+    throw new Error(`Project not found: ${id}`);
+  }
+  return index;
 }
 
 /**
@@ -115,43 +124,47 @@ export class FileProjectStore implements IProjectStore {
       updatedAt: now,
     };
 
-    const existing = await this.getAll();
-    existing.push(project);
-    await this.storage.write(PROJECTS_FILE, JSON.stringify(existing, null, 2));
+    await this.modify((all) => {
+      all.push(project);
+    });
 
     return project;
   }
 
   async update(id: string, updates: UpdateProjectData): Promise<void> {
-    const all = await this.getAll();
-    const index = all.findIndex((p) => p.id === id);
+    await this.updateWith(id, () => updates);
+  }
 
-    if (index === -1) {
-      throw new Error(`Project not found: ${id}`);
-    }
-
-    all[index] = {
-      ...all[index],
-      ...updates,
-      updatedAt: new Date().toISOString(),
-    };
-
-    await this.storage.write(PROJECTS_FILE, JSON.stringify(all, null, 2));
+  async updateWith(id: string, change: ProjectChange): Promise<ProjectData> {
+    return this.modify((all) => {
+      const index = findIndexOrThrow(all, id);
+      all[index] = {
+        ...all[index],
+        ...change(all[index]),
+        updatedAt: new Date().toISOString(),
+      };
+      return all[index];
+    });
   }
 
   async delete(id: string): Promise<void> {
-    const all = await this.getAll();
-    const index = all.findIndex((p) => p.id === id);
+    await this.modify((all) => {
+      all.splice(findIndexOrThrow(all, id), 1);
+    });
+  }
 
-    if (index === -1) {
-      throw new Error(`Project not found: ${id}`);
-    }
-
-    const filtered = all.filter((p) => p.id !== id);
-    await this.storage.write(
-      PROJECTS_FILE,
-      JSON.stringify(filtered, null, 2)
-    );
+  /**
+   * The only way the registry is written: read, change and save under one lock,
+   * so concurrent writers cannot drop each other's changes (#157). Nothing is
+   * saved if `change` throws.
+   */
+  private async modify<T>(change: (all: ProjectData[]) => T): Promise<T> {
+    return withFileLock(join(this.storagePath, PROJECTS_FILE), async () => {
+      const all = await this.getAll();
+      const result = change(all);
+      await this.storage.write(PROJECTS_FILE, JSON.stringify(all, null, 2));
+      return result;
+    });
   }
 
   /**

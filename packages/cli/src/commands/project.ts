@@ -401,12 +401,10 @@ export async function projectSetAction(
 
   if (resolvedField.startsWith('customData.')) {
     const subField = resolvedField.split('.')[1];
-    const merged = { ...existing.customData, [subField]: resolvedValue };
-    await store.update(id, { customData: merged });
-    // Apply any derived updates separately (unlikely for customData, but consistent)
-    if (Object.keys(autoSet.derivedUpdates).length > 0) {
-      await store.update(id, autoSet.derivedUpdates);
-    }
+    await store.updateWith(id, (current) => ({
+      customData: { ...current.customData, [subField]: resolvedValue },
+      ...autoSet.derivedUpdates,
+    }));
   } else {
     await store.update(id, allUpdates);
   }
