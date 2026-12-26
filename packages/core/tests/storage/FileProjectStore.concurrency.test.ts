@@ -91,6 +91,27 @@ describe('FileProjectStore with concurrent writers', () => {
     expect(phases).toEqual(WRITERS.map((n) => `phase-wt${n}`));
   });
 
+  it('keeps worktrees added and removed at the same time', async () => {
+    const { id } = await createProject('add-remove');
+    const service = () => new WorktreeService(new FileProjectStore());
+    const add = (n: number) =>
+      service().addWorktree(id, {
+        name: `wt${n}`,
+        indexRange: [n * 100, n * 100 + 99],
+        worktreePath: join(tempDir, `wt${n}`),
+      });
+    const first = [];
+    for (const n of [1, 2, 3]) first.push((await add(n)).worktree);
+
+    await Promise.all([
+      ...first.map((wt) => service().removeWorktree(id, wt.id)),
+      ...[4, 5, 6].map(add),
+    ]);
+
+    const names = (await service().listWorktrees(id)).filter((wt) => !wt.isDefault).map((wt) => wt.name);
+    expect(names.sort()).toEqual(['wt4', 'wt5', 'wt6']);
+  });
+
   it('leaves no temp or lock files behind', async () => {
     await Promise.all(WRITERS.map((n) => createProject(`p${n}`)));
 

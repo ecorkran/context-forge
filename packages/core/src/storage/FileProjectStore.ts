@@ -1,5 +1,5 @@
 import { copyFile, mkdir } from 'fs/promises';
-import { existsSync } from 'fs';
+import { constants, existsSync } from 'fs';
 import { join } from 'path';
 import type {
   ProjectData,
@@ -101,8 +101,6 @@ export class FileProjectStore implements IProjectStore {
   }
 
   async create(data: CreateProjectData): Promise<ProjectData> {
-    await this.ensureInitialized();
-
     const now = new Date().toISOString();
     const project: ProjectData = {
       id: generateProjectId(),
@@ -154,9 +152,9 @@ export class FileProjectStore implements IProjectStore {
   }
 
   /**
-   * The only way the registry is written: read, change and save under one lock,
-   * so concurrent writers cannot drop each other's changes (#157). Nothing is
-   * saved if `change` throws.
+   * Every change to the registry goes through here: read, change and save under
+   * one lock, so concurrent writers cannot drop each other's changes (#157).
+   * Nothing is saved if `change` throws.
    */
   private async modify<T>(change: (all: ProjectData[]) => T): Promise<T> {
     return withFileLock(join(this.storagePath, PROJECTS_FILE), async () => {
@@ -183,7 +181,14 @@ export class FileProjectStore implements IProjectStore {
     }
 
     await mkdir(this.storagePath, { recursive: true });
-    await copyFile(legacyFile, newFile);
+    try {
+      // Exclusive: readers migrate without the lock and must not overwrite a saved registry.
+      await copyFile(legacyFile, newFile, constants.COPYFILE_EXCL);
+    } catch (err) {
+      // Another process migrated between the check above and this copy.
+      if (err instanceof Error && 'code' in err && err.code === 'EEXIST') return false;
+      throw err;
+    }
 
     // Also copy single backup if it exists
     const legacyBackup = join(legacyPath, `${PROJECTS_FILE}.backup`);

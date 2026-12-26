@@ -462,7 +462,15 @@ export async function projectUnsetAction(
     await svc.updateWorktree(id, worktreeId, { [wtField]: undefined });
     process.stderr.write(success(`Unset ${displayName} on worktree context "${worktreeName}"`) + '\n');
   } else {
-    await store.update(id, { [resolvedField]: undefined });
+    if (resolvedField.startsWith('customData.')) {
+      const subField = resolvedField.split('.')[1];
+      // An undefined value is dropped when the registry is saved.
+      await store.updateWith(id, (current) => ({
+        customData: { ...current.customData, [subField]: undefined },
+      }));
+    } else {
+      await store.update(id, { [resolvedField]: undefined });
+    }
     process.stderr.write(success(`Unset ${displayName} on project ${existing.name}`) + '\n');
   }
 }
