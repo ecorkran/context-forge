@@ -41,6 +41,10 @@ class MockProjectStore implements IProjectStore {
     };
   }
 
+  async updateWith(): Promise<ProjectData> {
+    throw new Error('not used');
+  }
+
   async delete(id: string): Promise<void> {
     this.projects = this.projects.filter((p) => p.id !== id);
   }

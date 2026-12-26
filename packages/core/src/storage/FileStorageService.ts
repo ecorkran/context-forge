@@ -1,6 +1,7 @@
-import { readFile, writeFile, copyFile, rename, unlink, mkdir } from 'fs/promises';
+import { readFile, writeFile, copyFile, rename, rm, mkdir } from 'fs/promises';
 import { existsSync } from 'fs';
 import { join } from 'path';
+import { randomUUID } from 'crypto';
 import type { IStorageService, StorageReadResult } from './interfaces.js';
 import { checkWriteGuard } from './backupService.js';
 
@@ -84,7 +85,8 @@ export class FileStorageService implements IStorageService {
     }
 
     const filePath = join(this.storagePath, filename);
-    const tempPath = join(this.storagePath, `${filename}.tmp`);
+    // Unique per write: a shared temp name lets one writer rename another's half-written file.
+    const tempPath = join(this.storagePath, `${filename}.${randomUUID()}.tmp`);
     const backupPath = join(this.storagePath, `${filename}.backup`);
 
     // Write guard: prevent catastrophic data loss for projects.json
@@ -102,21 +104,19 @@ export class FileStorageService implements IStorageService {
       await copyFile(filePath, backupPath);
     }
 
-    // Write to temp file
-    await writeFile(tempPath, data, 'utf-8');
-
-    // Validate JSON
     try {
       JSON.parse(data);
     } catch {
-      if (existsSync(tempPath)) {
-        await unlink(tempPath);
-      }
       throw new Error('Invalid JSON data');
     }
 
-    // Atomic rename
-    await rename(tempPath, filePath);
+    try {
+      await writeFile(tempPath, data, 'utf-8');
+      await rename(tempPath, filePath); // atomic
+    } catch (err) {
+      await rm(tempPath, { force: true });
+      throw err;
+    }
   }
 
   async createBackup(filename: string): Promise<void> {

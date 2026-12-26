@@ -15,6 +15,9 @@ vi.mock('@context-forge/core/node', () => ({
     getAll: mockGetAll,
     getById: mockGetById,
     update: mockUpdate,
+    // Runs the change against the stored record, as the real store does under its lock.
+    updateWith: async (id: string, change: (current: Record<string, unknown>) => object) =>
+      mockUpdate(id, change(await mockGetById(id))),
   })),
   ConfigManager: vi.fn().mockImplementation(() => ({
     get: vi.fn().mockResolvedValue({ value: '' }),
@@ -101,6 +104,8 @@ describe('buildSettableFieldsHelp', () => {
 describe('cf set (top-level shortcut)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // clearAllMocks keeps return values, so an earlier test's derived fields would leak.
+    mockComputeAutoSetFields.mockReturnValue({ derivedUpdates: {}, descriptions: [] });
     mockGetAll.mockResolvedValue([sampleProject]);
     vi.spyOn(process, 'cwd').mockReturnValue('/tmp/test');
     vi.spyOn(console, 'log').mockImplementation(() => {});

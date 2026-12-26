@@ -23,6 +23,8 @@ vi.mock('@context-forge/core/node', async () => ({
     getAll: mockGetAll,
     getById: mockGetById,
     update: mockUpdate,
+    updateWith: async (id: string, change: (current: Record<string, unknown>) => object) =>
+      mockUpdate(id, change(await mockGetById(id))),
     delete: mockDelete,
   })),
   ConfigManager: vi.fn().mockImplementation(() => ({
@@ -728,6 +730,20 @@ describe('cf project unset', () => {
     ]);
 
     expect(mockUpdate).toHaveBeenCalledWith('proj_001', { fileArch: undefined });
+  });
+
+  it('clears a custom field and keeps the others', async () => {
+    mockGetById.mockResolvedValue({
+      ...sampleProject,
+      customData: { recentEvents: 'old', additionalNotes: 'keep me' },
+    });
+
+    const program = createProgram();
+    await program.parseAsync(['node', 'cf', 'project', 'unset', 'events', '--project', 'proj_001']);
+
+    expect(mockUpdate).toHaveBeenCalledWith('proj_001', {
+      customData: { recentEvents: undefined, additionalNotes: 'keep me' },
+    });
   });
 
   it('routes worktree-scoped field to updateWorktree when in worktree', async () => {

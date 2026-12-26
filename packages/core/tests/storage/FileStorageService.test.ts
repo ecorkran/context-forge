@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, rm, readFile, writeFile } from 'fs/promises';
+import { mkdtemp, rm, readFile, writeFile, readdir } from 'fs/promises';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
@@ -34,7 +34,7 @@ describe('FileStorageService', () => {
     it('should not leave .tmp file after successful write', async () => {
       await service.write('test.json', JSON.stringify({ ok: true }));
 
-      expect(existsSync(join(tempDir, 'test.json.tmp'))).toBe(false);
+      expect((await readdir(tempDir)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
       expect(existsSync(join(tempDir, 'test.json'))).toBe(true);
     });
   });
