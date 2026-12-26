@@ -2,7 +2,7 @@
 docType: devlog
 project: context-forge
 dateCreated: 20260131
-dateUpdated: 20261224
+dateUpdated: 20261226
 ---
 
 # Development Log
@@ -13,6 +13,14 @@ Format: `## YYYY-MM-DD` followed by brief notes (1-3 lines per session).
 Tags noted as `Tags: @scope/pkg@version` when versions are bumped.
 
 ---
+
+## 20261226
+
+### Release 0.19.37
+
+- **Contents:** registry writes are locked so concurrent `cf` commands no longer lose changes (#157); `cf unset` clears custom fields.
+
+Tags: @context-forge/core@0.19.37, @context-forge/cli@0.19.37, @context-forge/mcp@0.19.37, @context-forge/context-forge@0.19.37
 
 ## 20261224
 

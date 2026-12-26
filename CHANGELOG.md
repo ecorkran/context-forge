@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.37] - 20261226
+
 ### Fixed
 - `cf` commands running at the same time no longer overwrite each other's changes to the project registry. Writes take a lock; a lock left by a killed process is taken over after 10 seconds, and a writer that cannot get the lock fails after about 20 seconds with the lock's path (#157).
 - `cf unset events`, `notes` and `tools` now clear the value instead of only reporting that they did.
