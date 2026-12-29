@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.38] - 20261229
+
 ### Fixed
 - The MCP `context_build` and `template_preview` tools refuse Phase 5 or 6 under the same review gate as `cf build` (squadron #405).
 - The review gate also checks the phase of the prompt the instruction selects, so `cf build --phase 4 --it task-breakdown` no longer gets past it.

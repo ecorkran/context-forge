@@ -2,7 +2,7 @@
 docType: devlog
 project: context-forge
 dateCreated: 20260131
-dateUpdated: 20261226
+dateUpdated: 20261229
 ---
 
 # Development Log
@@ -13,6 +13,14 @@ Format: `## YYYY-MM-DD` followed by brief notes (1-3 lines per session).
 Tags noted as `Tags: @scope/pkg@version` when versions are bumped.
 
 ---
+
+## 20261229
+
+### Release 0.19.38
+
+- **Contents:** the review gate now covers MCP `context_build` and `template_preview`, instruction overrides in `cf build`, and `cf prompt get` for Phases 5 and 6 (squadron #405, PRs #159 and #160). The missing-review message no longer suggests turning gating off.
+
+Tags: @context-forge/core@0.19.38, @context-forge/cli@0.19.38, @context-forge/mcp@0.19.38, @context-forge/context-forge@0.19.38
 
 ## 20261226
 
