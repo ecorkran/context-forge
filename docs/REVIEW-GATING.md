@@ -3,14 +3,23 @@ docType: guide
 scope: review-gating
 audience: [project-managers, ai-agent-developers]
 dateCreated: 20260709
-dateUpdated: 20261001
+dateUpdated: 20261229
 ---
 
 # Review Gating
 
 Deterministic, AI-free routing that lets a project require a review artifact to exist (and clear a verdict threshold) before Context Forge recommends advancing past a lifecycle boundary. **Off by default** (`workflow.review_enabled = false`). When off, there is **zero** behavior change — `cf next` and `cf check` behave exactly as they did before this feature existed.
 
-Context Forge only *recommends*. It never advances a phase, mutates a status, or blocks a command on its own — gating changes what `cf next` suggests and what `cf check` flags, not what you're allowed to do.
+Context Forge never advances a phase or mutates a status on its own. Gating changes what `cf next` suggests and what `cf check` flags, and it withholds the prompts that start gated work.
+
+## Prompts the Gate Withholds
+
+While gating is on, these refuse the Phase 5 prompt until the `slice` review clears, and the Phase 6 prompt until the `tasks` review clears. Each refuses with `REVIEW_GATE_BLOCKED`.
+
+- **`cf build`**, and the MCP tools **`context_build`** and **`template_preview`**. They check both the project's phase and the phase of the prompt the instruction selects.
+- **`cf prompt get`**. It checks only the prompt asked for, against the current slice.
+
+`cf prompt get --raw` and MCP `prompt_get` return blank templates and are not gated. There is no command-line override; see [Escape Hatches](#escape-hatches).
 
 ## The Position-Derived Model
 

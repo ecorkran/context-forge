@@ -142,8 +142,8 @@ describe('WorkflowNavigator — review gate (slice 241)', () => {
       // #132: the plan exists, so the message must not talk about creating it, and it says "an arch".
       expect(next.rationale).toContain('Architecture 50 requires an arch review');
       expect(next.summary).not.toContain('slice plan');
-      // #132: no dead end without a review tool; the way out is named without naming one.
-      expect(next.rationale).toContain('cf config set workflow.review_enabled false');
+      // A blocked agent must not be told how to turn the gate off (squadron #405).
+      expect(next.rationale).not.toContain('review_enabled');
       expect(next.rationale).toContain('50-review.arch.*.md');
     });
 

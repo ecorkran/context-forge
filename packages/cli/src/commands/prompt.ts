@@ -2,8 +2,11 @@ import * as path from 'node:path';
 import { Command } from 'commander';
 import {
   COMPREHENSION_PROFILE_VARIABLE,
+  ConfigManager,
   FileProjectStore,
+  REVIEW_GATE_BLOCKED,
   SystemPromptParser,
+  evaluatePromptGate,
   readAdoptionArtifacts,
   renderAdoptionInputs,
   resolveComprehensionPath,
@@ -192,6 +195,15 @@ export function registerPromptCommand(program: Command): void {
               );
 
         const resolved = worktreeId ? applyWorktreeOverlay(project, worktreeId) : project;
+        // Filled in for a slice, this is a prompt to start work, so `cf build`'s gate applies
+        // (squadron #405). --raw is the blank template and stays readable.
+        if (!opts.raw) {
+          const blocked = await evaluatePromptGate(
+            { projectPath: opPath, promptName: prompt.name, fileSlice: resolved.fileSlice },
+            new ConfigManager(opPath),
+          );
+          if (blocked) throw new UserError(blocked.message, REVIEW_GATE_BLOCKED, blocked.hint);
+        }
         let output = opts.raw ? prompt.content : substituteVariables(prompt.content, resolved);
         if (takesAdoptionInputs && !opts.raw) {
           const section = renderAdoptionInputs(opPath, comprehensionPath, await readAdoptionArtifacts(opPath));
