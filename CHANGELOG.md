@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - The MCP `context_build` and `template_preview` tools refuse Phase 5 or 6 under the same review gate as `cf build` (squadron #405).
 - The review gate also checks the phase of the prompt the instruction selects, so `cf build --phase 4 --it task-breakdown` no longer gets past it.
+- `cf prompt get` refuses the Phase 5 and 6 prompts under the same review gate. `--raw` still prints the blank template (squadron #405).
+
+### Changed
+- The missing-review message no longer suggests turning gating off.
 
 ## [0.19.37] - 20261226
 

@@ -2,7 +2,7 @@ import { dirname, join } from 'node:path';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { describe, it, expect } from 'vitest';
-import { evaluateBuildGate, type BuildGateTarget } from '../../src/introspection/buildGate.js';
+import { evaluateBuildGate, evaluatePromptGate, type BuildGateTarget } from '../../src/introspection/buildGate.js';
 import { evaluateReviewGate } from '../../src/introspection/reviewGate.js';
 import { PROMPT_FILE_RELATIVE_PATH } from '../../src/services/constants.js';
 import { makeStubConfig } from '../helpers/stubConfig.js';
@@ -168,5 +168,43 @@ describe('evaluateBuildGate', () => {
       writeReview(root, 'tasks', 'FAIL', 'pmAccepted: \n');
       expect((await evaluateBuildGate(target(root, '6'), makeStubConfig(GATE_ON)))?.status).toBe('review-failed');
     });
+  });
+});
+
+describe('evaluatePromptGate', () => {
+  const gate = (root: string, promptName: string, fileSlice: string | undefined = SLICE, config = GATE_ON) =>
+    evaluatePromptGate({ projectPath: root, promptName, fileSlice }, makeStubConfig(config));
+
+  it.each([
+    ['Task Breakdown (Phase 5)', 'slice', 'Phase 5: Task Breakdown'],
+    ['Implementation (Phase 6)', 'tasks', 'Phase 6: Implementation'],
+  ])('refuses "%s" until the %s review clears', async (promptName, reviewType, phase) => {
+    const root = makeRoot();
+    const blocked = await gate(root, promptName);
+    expect(blocked?.reviewType).toBe(reviewType);
+    expect(blocked?.message).toContain(`Cannot give the prompt for ${phase}: Slice 191 requires`);
+    expect(blocked?.hint).toBe(`Run the ${reviewType} review first. Only the Project Manager can waive it.`);
+    writeReview(root, reviewType, 'PASS');
+    expect(await gate(root, promptName)).toBeNull();
+  });
+
+  it('does not gate other prompts, or anything when reviews are off', async () => {
+    const root = makeRoot();
+    expect(await gate(root, 'Slice Design (Phase 4)')).toBeNull();
+    expect(await gate(root, 'Session State Summary')).toBeNull();
+    expect(await gate(root, 'Task Breakdown (Phase 5)', SLICE, GATE_OFF)).toBeNull();
+  });
+
+  it('honors review: none in the slice design', async () => {
+    const root = makeRoot();
+    writeFileSync(
+      join(root, 'project-documents', 'user', 'slices', `${SLICE}.md`),
+      '---\nslice: feature\nreview: none\ndateCreated: 20261129\n---\n\n# Slice 191\n',
+    );
+    expect(await gate(root, 'Task Breakdown (Phase 5)')).toBeNull();
+  });
+
+  it('throws when no slice is set', async () => {
+    await expect(gate(makeRoot(), 'Task Breakdown (Phase 5)', '')).rejects.toThrow(/no slice index/);
   });
 });
