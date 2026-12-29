@@ -53,7 +53,7 @@ function matchFiles(files: string[], idx: string, suffix: string, dir: string): 
  * an absent field is not proof of the wrong type) — only an explicit,
  * differing docType is grounds for exclusion.
  */
-async function filterByDocType(
+export async function filterByDocType(
   projectPath: string,
   relativePaths: string[],
   docType: string,

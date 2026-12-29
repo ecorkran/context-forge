@@ -1,9 +1,10 @@
 import { join } from 'node:path';
 import type { ConfigManager } from '../config/ConfigManager.js';
-import { detectDocuments, partNumber } from './parsers/documentDetector.js';
+import { detectDocuments } from './parsers/documentDetector.js';
 import { parseFrontmatter } from './parsers/frontmatterParser.js';
 import { classifyEvidence, describeWeakEvidence } from './reviewProvenance.js';
-import type { DocumentDetectionResult, SlicePlanEntry } from './types.js';
+import { selectReviews } from './reviewSelection.js';
+import type { SlicePlanEntry } from './types.js';
 
 /** Frontmatter verdict vocabulary (uppercase, untrusted external data) */
 export type Verdict = 'PASS' | 'CONCERNS' | 'FAIL' | 'UNKNOWN';
@@ -179,7 +180,7 @@ export interface GateEvaluation {
   reviewType: string;
   rationale: string;
   /** Relative path (from projectPath) to the review artifact, when one was found.
-   *  Absent for pending-review (no artifact exists yet). Lets callers point a
+   *  Absent for pending-review (the owed artifact does not exist). Lets callers point a
    *  finding's location at the artifact without a second detectDocuments call. */
   artifactPath?: string;
 }
@@ -311,42 +312,6 @@ function withArticle(word: string): string {
   return /^[aeiou]/i.test(word) ? `an ${word}` : `a ${word}`;
 }
 
-/** The review files that decide a boundary, and the part numbers that are owed but absent. */
-interface ReviewSelection {
-  paths: string[];
-  missingParts: number[];
-}
-
-/**
- * Picks the reviews that decide a boundary. A tasks review is written per task file
- * (`part-1` to `part-N`, or no suffix for a single file), so it is matched against the
- * slice's current task files: a part that was never saved is missing, and one left over
- * from a larger split is ignored (squadron #351, #365).
- *
- * A review of the other shape (written before the breakdown was split or merged) decides
- * only when no review of the current shape exists, so finished slices keep their reviews.
- */
-function selectReviews(boundary: Boundary, docs: DocumentDetectionResult): ReviewSelection {
-  const { reviewParts, wholeReview } = docs;
-  const whole = wholeReview === null ? [] : [wholeReview];
-  const taskFileCount = docs.taskFile?.length ?? 0;
-
-  if (boundary !== 'preImplementation' || taskFileCount === 0) {
-    return { paths: reviewParts.length > 0 ? reviewParts : whole, missingParts: [] };
-  }
-  if (taskFileCount === 1) {
-    return { paths: whole.length > 0 ? whole : reviewParts, missingParts: [] };
-  }
-  if (reviewParts.length === 0) return { paths: whole, missingParts: [] };
-
-  const present = new Set(reviewParts.map(partNumber));
-  const owed = Array.from({ length: taskFileCount }, (_, i) => i + 1);
-  return {
-    paths: reviewParts.filter((path) => (partNumber(path) ?? 0) <= taskFileCount),
-    missingParts: owed.filter((part) => !present.has(part)),
-  };
-}
-
 /**
  * Composite gate evaluation for one boundary of one slice/arch index.
  * Returns null only when gating is off. Otherwise one of:
@@ -379,14 +344,14 @@ export async function evaluateReviewGate(
   const exemption = evaluateExemption(boundary, gate, gatedArtifactFrontmatter?.data ?? null);
   if (exemption !== null) return exemption;
 
-  const { paths: reviewPaths, missingParts } = selectReviews(boundary, docs);
+  const { paths: reviewPaths, missingParts, taskFileCount } = await selectReviews(projectPath, boundary, docs);
   if (missingParts.length > 0) {
     const parts = `part${missingParts.length > 1 ? 's' : ''} ${missingParts.join(', ')}`;
     const files = missingParts.map((part) => `${index}-review.${reviewType}.*.part-${part}.md`).join(', ');
     return {
       status: 'pending-review',
       reviewType,
-      rationale: `Slice ${index} has ${docs.taskFile?.length} task files but no ${reviewType} review for ${parts}. Add ${files} under the reviews folder.`,
+      rationale: `Slice ${index} has ${taskFileCount} task files but no ${reviewType} review for ${parts}. Add ${files} under the reviews folder.`,
     };
   }
   if (reviewPaths.length === 0) {
