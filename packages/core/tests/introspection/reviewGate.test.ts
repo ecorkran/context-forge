@@ -240,6 +240,62 @@ describe('evaluateReviewGate', () => {
     });
   });
 
+  describe('split tasks reviews match the current task files (squadron #351, #365)', () => {
+    /** Slice 950 with `taskFiles` task files, and one review per entry: a part number, or 'whole' for the unsuffixed one. */
+    function makeSlice(taskFiles: number, reviews: Array<[number | 'whole', string]>): string {
+      const root = mkdtempSync(join(tmpdir(), 'cf-gate-split-'));
+      const user = join(root, 'project-documents', 'user');
+      mkdirSync(join(user, 'tasks'), { recursive: true });
+      mkdirSync(join(user, 'reviews'), { recursive: true });
+      for (let n = 1; n <= taskFiles; n++) {
+        writeFileSync(join(user, 'tasks', `950-tasks.big${taskFiles > 1 ? `-${n}` : ''}.md`), '---\ndocType: tasks\n---\n');
+      }
+      for (const [part, verdict] of reviews) {
+        const suffix = part === 'whole' ? '' : `.part-${part}`;
+        writeFileSync(join(user, 'reviews', `950-review.tasks.big${suffix}.md`), `---\ndocType: review\nverdict: ${verdict}\n---\n`);
+      }
+      return root;
+    }
+    const evaluate = (root: string) => evaluateReviewGate(root, 950, 'preImplementation', makeStubConfig(BASE_VALUES));
+
+    it('blocks and names the part a killed review never saved', async () => {
+      const result = asBlocking(await evaluate(makeSlice(3, [[1, 'PASS'], [2, 'PASS']])));
+      expect(result.status).toBe('pending-review');
+      expect(result.rationale).toContain('Slice 950 has 3 task files but no tasks review for part 3.');
+      expect(result.rationale).toContain('950-review.tasks.*.part-3.md');
+    });
+
+    it('names every missing part, even beside an unsuffixed review', async () => {
+      const result = asBlocking(await evaluate(makeSlice(4, [['whole', 'PASS'], [2, 'PASS']])));
+      expect(result.rationale).toContain('no tasks review for parts 1, 3, 4.');
+    });
+
+    it('compares part numbers, not the number of files', async () => {
+      const result = asBlocking(await evaluate(makeSlice(2, [[1, 'PASS'], [3, 'PASS']])));
+      expect(result.rationale).toContain('for part 2.');
+    });
+
+    it('ignores a part left over from a larger split', async () => {
+      expect((await evaluate(makeSlice(2, [[1, 'PASS'], [2, 'PASS'], [3, 'FAIL']])))?.status).toBe('clears');
+    });
+
+    it('reads the unsuffixed review, not old parts, once the breakdown is one file', async () => {
+      expect((await evaluate(makeSlice(1, [['whole', 'PASS'], [1, 'FAIL']])))?.status).toBe('clears');
+      expect((await evaluate(makeSlice(1, [['whole', 'FAIL'], [1, 'PASS'], [2, 'PASS']])))?.status).toBe('review-failed');
+    });
+
+    it('lets a review from before a split or merge stand when it is the only one', async () => {
+      expect((await evaluate(makeSlice(2, [['whole', 'PASS']])))?.status).toBe('clears');
+      expect((await evaluate(makeSlice(2, [['whole', 'FAIL']])))?.status).toBe('review-failed');
+      expect((await evaluate(makeSlice(1, [[1, 'PASS'], [2, 'PASS']])))?.status).toBe('clears');
+      expect((await evaluate(makeSlice(1, [[1, 'FAIL'], [2, 'PASS']])))?.status).toBe('review-failed');
+    });
+
+    it('still reports a plain missing review when there is none', async () => {
+      expect(asBlocking(await evaluate(makeSlice(2, []))).rationale).toContain('no review artifact found');
+    });
+  });
+
   describe('review-exempt declaration (#57, slice 911; widened to all slice-scoped boundaries, slice 914)', () => {
     it('review: none at preAdvance clears the gate even with no review artifact present', async () => {
       // Fixture 405: complete tasks, review: none, no review artifact at all.
