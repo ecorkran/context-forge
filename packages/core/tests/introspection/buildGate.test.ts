@@ -1,9 +1,10 @@
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { describe, it, expect } from 'vitest';
-import { evaluateBuildGate } from '../../src/introspection/buildGate.js';
+import { evaluateBuildGate, type BuildGateTarget } from '../../src/introspection/buildGate.js';
 import { evaluateReviewGate } from '../../src/introspection/reviewGate.js';
+import { PROMPT_FILE_RELATIVE_PATH } from '../../src/services/constants.js';
 import { makeStubConfig } from '../helpers/stubConfig.js';
 
 const GATE_ON = {
@@ -39,10 +40,24 @@ function writeReview(root: string, type: string, verdict: string, extra = ''): v
   );
 }
 
+/** Phase and instruction set together, as `cf set phase` and `cf build --phase` do. */
+function target(root: string, phase: string, fileSlice: string = SLICE): BuildGateTarget {
+  return { projectPath: root, developmentPhase: phase, instruction: phase, fileSlice };
+}
+
+function writeGuide(root: string): void {
+  const file = join(root, PROMPT_FILE_RELATIVE_PATH);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(
+    file,
+    '# Prompts\n\n##### Slice Design (Phase 4)\nDesign it.\n\n##### Task Breakdown (Phase 5)\nBreak it down.\n\n##### Session State Summary\nSummarize.\n',
+  );
+}
+
 describe('evaluateBuildGate', () => {
   it('blocks Phase 5 when the slice review is missing (the #405 case)', async () => {
     const root = makeRoot();
-    const result = await evaluateBuildGate(root, '5', SLICE, makeStubConfig(GATE_ON));
+    const result = await evaluateBuildGate(target(root, '5'), makeStubConfig(GATE_ON));
     expect(result?.status).toBe('pending-review');
     expect(result?.reviewType).toBe('slice');
   });
@@ -50,45 +65,81 @@ describe('evaluateBuildGate', () => {
   it('lets Phase 5 through when the slice review passes', async () => {
     const root = makeRoot();
     writeReview(root, 'slice', 'PASS');
-    expect(await evaluateBuildGate(root, 'Phase 5: Task Breakdown', SLICE, makeStubConfig(GATE_ON))).toBeNull();
+    expect(await evaluateBuildGate(target(root, 'Phase 5: Task Breakdown'), makeStubConfig(GATE_ON))).toBeNull();
   });
 
   it('blocks Phase 6 when the tasks review failed', async () => {
     const root = makeRoot();
     writeReview(root, 'tasks', 'FAIL');
-    const result = await evaluateBuildGate(root, 'P6', SLICE, makeStubConfig(GATE_ON));
+    const result = await evaluateBuildGate(target(root, 'P6'), makeStubConfig(GATE_ON));
     expect(result?.status).toBe('review-failed');
     expect(result?.reviewType).toBe('tasks');
   });
 
   it('never gates when reviews are off', async () => {
     const root = makeRoot();
-    expect(await evaluateBuildGate(root, '5', SLICE, makeStubConfig(GATE_OFF))).toBeNull();
+    expect(await evaluateBuildGate(target(root, '5'), makeStubConfig(GATE_OFF))).toBeNull();
   });
 
   it('never gates phases other than 5 and 6', async () => {
     const root = makeRoot();
-    expect(await evaluateBuildGate(root, '4', SLICE, makeStubConfig(GATE_ON))).toBeNull();
-    expect(await evaluateBuildGate(root, undefined, SLICE, makeStubConfig(GATE_ON))).toBeNull();
+    expect(await evaluateBuildGate(target(root, '4'), makeStubConfig(GATE_ON))).toBeNull();
+    expect(await evaluateBuildGate({ ...target(root, 'custom-instruction'), developmentPhase: undefined }, makeStubConfig(GATE_ON))).toBeNull();
   });
 
   it('accepts a slice given as a path', async () => {
     const root = makeRoot();
     writeReview(root, 'slice', 'PASS');
     const asPath = `project-documents/user/slices/${SLICE}.md`;
-    expect(await evaluateBuildGate(root, '5', asPath, makeStubConfig(GATE_ON))).toBeNull();
+    expect(await evaluateBuildGate(target(root, '5', asPath), makeStubConfig(GATE_ON))).toBeNull();
   });
 
   it('throws when a gated phase has no readable slice index', async () => {
     const root = makeRoot();
-    await expect(evaluateBuildGate(root, '5', undefined, makeStubConfig(GATE_ON))).rejects.toThrow(/no slice index/);
+    await expect(evaluateBuildGate({ ...target(root, '5'), fileSlice: undefined }, makeStubConfig(GATE_ON))).rejects.toThrow(/no slice index/);
+  });
+
+  it('names the phase, the review to run and who can waive it', async () => {
+    const result = await evaluateBuildGate(target(makeRoot(), '5'), makeStubConfig(GATE_ON));
+    expect(result?.message).toContain('Cannot build Phase 5: Task Breakdown: Slice 191 requires a slice review');
+    expect(result?.hint).toBe('Run the slice review first. Only the Project Manager can waive it.');
+  });
+
+  describe('instruction selects the prompt, so it is gated too', () => {
+    it.each(['task-breakdown', 'Phase 5: Task Breakdown', 'breakdown', 'phase 5'])(
+      'blocks instruction "%s" while the project phase is 4',
+      async (instruction) => {
+        const root = makeRoot();
+        writeGuide(root);
+        const result = await evaluateBuildGate({ ...target(root, '4'), instruction }, makeStubConfig(GATE_ON));
+        expect(result?.reviewType).toBe('slice');
+      },
+    );
+
+    it.each([undefined, ''])('treats a missing instruction (%j) as the implementation prompt the build falls back to', async (instruction) => {
+      const result = await evaluateBuildGate({ ...target(makeRoot(), '4'), instruction }, makeStubConfig(GATE_ON));
+      expect(result?.reviewType).toBe('tasks');
+    });
+
+    it('checks both when phase and instruction name different gated phases', async () => {
+      const root = makeRoot();
+      writeReview(root, 'slice', 'PASS');
+      const result = await evaluateBuildGate({ ...target(root, '5'), instruction: 'implementation' }, makeStubConfig(GATE_ON));
+      expect(result?.reviewType).toBe('tasks');
+    });
+
+    it.each(['Session State Summary', 'no-such-prompt'])('does not gate "%s", which starts no gated phase', async (instruction) => {
+      const root = makeRoot();
+      writeGuide(root);
+      expect(await evaluateBuildGate({ ...target(root, '4'), instruction }, makeStubConfig(GATE_ON))).toBeNull();
+    });
   });
 
   describe('pmAccepted (squadron #404)', () => {
     it('lets Phase 6 through on a FAIL tasks review the PM accepted', async () => {
       const root = makeRoot();
       writeReview(root, 'tasks', 'FAIL', 'pmAccepted: 20261201\n');
-      expect(await evaluateBuildGate(root, '6', SLICE, makeStubConfig(GATE_ON))).toBeNull();
+      expect(await evaluateBuildGate(target(root, '6'), makeStubConfig(GATE_ON))).toBeNull();
     });
 
     it('reports the accepted part separately, never as a plain pass', async () => {
@@ -105,7 +156,7 @@ describe('evaluateBuildGate', () => {
     it('still blocks a FAIL review with an empty pmAccepted', async () => {
       const root = makeRoot();
       writeReview(root, 'tasks', 'FAIL', 'pmAccepted: \n');
-      expect((await evaluateBuildGate(root, '6', SLICE, makeStubConfig(GATE_ON)))?.status).toBe('review-failed');
+      expect((await evaluateBuildGate(target(root, '6'), makeStubConfig(GATE_ON)))?.status).toBe('review-failed');
     });
   });
 });

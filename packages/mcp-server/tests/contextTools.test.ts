@@ -36,6 +36,7 @@ vi.mock('@context-forge/core/node', () => ({
   ConfigManager: vi.fn().mockImplementation(() => ({
     get: mockConfigGet,
   })),
+  evaluateBuildGate: vi.fn().mockResolvedValue(null),
   checkGuideMinimum: (...args: unknown[]) => mockCheckGuideMinimum(...args),
   // context_build and the prompt tools ready the guide checkout before
   // reading guide content. Default: nothing to do.

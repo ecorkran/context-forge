@@ -11,6 +11,7 @@ import { FileStorageService } from './FileStorageService.js';
 import { withFileLock } from './fileLock.js';
 import { getStoragePath, getLegacyElectronPath } from './storagePaths.js';
 import { markLegacyDefaultWorktree } from '../utils/defaultWorktree.js';
+import { DEFAULT_INSTRUCTION } from '../schema/projectSchema.js';
 
 const PROJECTS_FILE = 'projects.json';
 
@@ -108,7 +109,7 @@ export class FileProjectStore implements IProjectStore {
       template: data.template,
       fileSlice: data.fileSlice,
       fileTasks: data.fileTasks ?? '',
-      instruction: data.instruction ?? 'implementation',
+      instruction: data.instruction ?? DEFAULT_INSTRUCTION,
       developmentPhase: data.developmentPhase,
       workType: data.workType,
       dateProject: data.dateProject,

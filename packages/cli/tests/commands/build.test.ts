@@ -20,6 +20,7 @@ vi.mock('@context-forge/core/node', () => ({
   })),
 
   checkGuideMinimum: (...args: unknown[]) => mockCheckGuideMinimum(...args),
+  REVIEW_GATE_BLOCKED: 'REVIEW_GATE_BLOCKED',
   evaluateBuildGate: (...args: unknown[]) => mockEvaluateBuildGate(...args),
   createContextPipeline: vi.fn().mockImplementation(() => ({
     integrator: { generateContextFromProject: mockGenerateContextFromProject },
@@ -277,6 +278,8 @@ describe('cf build', () => {
       status: 'pending-review',
       reviewType: 'slice',
       rationale: 'Slice 100 requires a slice review before proceeding — no review artifact found.',
+      message: 'Cannot build Phase 5: Task Breakdown: Slice 100 requires a slice review before proceeding — no review artifact found.',
+      hint: 'Run the slice review first. Only the Project Manager can waive it.',
     };
 
     beforeEach(() => {
@@ -286,7 +289,15 @@ describe('cf build', () => {
 
     it('checks the gate with the overridden phase and slice', async () => {
       await createProgram().parseAsync(['node', 'cf', 'build', '--project', 'proj_001', '--phase', '5', '--slice', '191-slice.x']);
-      expect(mockEvaluateBuildGate).toHaveBeenCalledWith('/tmp/test', 'Phase 5: Task Breakdown', '191-slice.x', expect.anything());
+      expect(mockEvaluateBuildGate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          projectPath: '/tmp/test',
+          developmentPhase: 'Phase 5: Task Breakdown',
+          instruction: 'Phase 5: Task Breakdown',
+          fileSlice: '191-slice.x',
+        }),
+        expect.anything(),
+      );
     });
 
     it('refuses to build and generates no prompt when the gate blocks', async () => {

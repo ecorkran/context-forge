@@ -90,6 +90,9 @@ export const PHASE_MAP: Record<string, string> = {
   'custom-instruction': 'Custom Instruction',
 };
 
+/** The instruction a build uses when the project has none. */
+export const DEFAULT_INSTRUCTION = 'implementation';
+
 /** All field definitions for ProjectData. */
 export const PROJECT_FIELDS: FieldDefinition[] = [
   // Identity

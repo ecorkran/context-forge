@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { FileProjectStore, createContextPipeline, SystemPromptParser, resolvePromptFilePath, ConfigManager, GuideManager, checkGuideMinimum } from '@context-forge/core/node';
+import { FileProjectStore, createContextPipeline, SystemPromptParser, resolvePromptFilePath, ConfigManager, GuideManager, checkGuideMinimum, evaluateBuildGate, REVIEW_GATE_BLOCKED } from '@context-forge/core/node';
 import { resolveProjectId } from './resolveProjectId.js';
 import type { ProjectData } from '@context-forge/core';
 import { resolveProject } from '@context-forge/core';
@@ -89,7 +89,12 @@ export async function generateContext(
   // leaves the submodule uninitialized (#80).
   const notices = await ensureGuideForProject(workingCopy.projectPath!);
 
-  const { integrator } = createContextPipeline(workingCopy.projectPath!);
+  // Same check as `cf build` (squadron #405). A preview is gated too: it returns the same prompt.
+  const projectPath = workingCopy.projectPath!;
+  const blocked = await evaluateBuildGate({ ...workingCopy, projectPath }, new ConfigManager(projectPath));
+  if (blocked) throw new Error(`${REVIEW_GATE_BLOCKED}: ${blocked.message}\n${blocked.hint}`);
+
+  const { integrator } = createContextPipeline(projectPath);
   let contextString = await integrator.generateContextFromProject(workingCopy, worktreeId);
 
   if (additionalInstructions) {
@@ -148,7 +153,7 @@ export function registerContextTools(server: McpServer): void {
     {
       title: 'Build Context',
       description:
-        'Build a complete context prompt for a Context Forge project. This is the primary tool for generating structured context blocks. Optionally override project parameters (fileSlice, instruction, etc.) without modifying the stored project. Returns the assembled context ready for use.',
+        'Build a complete context prompt for a Context Forge project. This is the primary tool for generating structured context blocks. Optionally override project parameters (fileSlice, instruction, etc.) without modifying the stored project. Returns the assembled context ready for use. Refuses Phase 5 or 6 with REVIEW_GATE_BLOCKED when review gating is on and the previous review is missing or below threshold.',
       inputSchema: contextOverridesSchema,
       annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -220,7 +225,7 @@ export function registerContextTools(server: McpServer): void {
     {
       title: 'Preview Context',
       description:
-        'Preview a context prompt with specified parameters without modifying the stored project or triggering any side effects. Use this to explore what context would be generated with different configurations before committing to a context_build.',
+        'Preview a context prompt with specified parameters without modifying the stored project or triggering any side effects. Use this to explore what context would be generated with different configurations before committing to a context_build. The same review gate applies.',
       inputSchema: contextOverridesSchema,
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     },

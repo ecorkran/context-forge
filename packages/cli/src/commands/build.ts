@@ -5,6 +5,7 @@ import {
   createContextPipeline,
   embedReferencedFiles,
   evaluateBuildGate,
+  REVIEW_GATE_BLOCKED,
 } from '@context-forge/core/node';
 import type { ProjectData } from '@context-forge/core';
 import { resolvePhaseValue } from '@context-forge/core';
@@ -35,18 +36,8 @@ interface BuildOpts {
  */
 async function enforceReviewGate(project: ProjectData): Promise<void> {
   const projectPath = project.projectPath!;
-  const blocked = await evaluateBuildGate(
-    projectPath,
-    project.developmentPhase,
-    project.fileSlice,
-    new ConfigManager(projectPath),
-  );
-  if (!blocked) return;
-  throw new UserError(
-    `Cannot build ${project.developmentPhase}: ${blocked.rationale}`,
-    'REVIEW_GATE_BLOCKED',
-    `Run the ${blocked.reviewType} review first. Only the Project Manager can waive it.`,
-  );
+  const blocked = await evaluateBuildGate({ ...project, projectPath }, new ConfigManager(projectPath));
+  if (blocked) throw new UserError(blocked.message, REVIEW_GATE_BLOCKED, blocked.hint);
 }
 
 export function registerBuildCommand(program: Command): void {
@@ -103,11 +94,12 @@ export function registerBuildCommand(program: Command): void {
         if (instructionTypeOverride) workingCopy.instruction = instructionTypeOverride;
         if (opts.tasks) workingCopy.fileTasks = opts.tasks;
 
-        await enforceReviewGate(workingCopy);
-
         // The guide must be readable before the pipeline reads it: a fresh
         // clone leaves the submodule uninitialized (#80).
         await ensureGuideReady(workingCopy.projectPath!, resolveOperationPath(project, worktreeId));
+
+        // Reads the guide to find which phase's prompt the instruction selects.
+        await enforceReviewGate(workingCopy);
 
         const { integrator } = createContextPipeline(workingCopy.projectPath!);
         let contextString = await integrator.generateContextFromProject(workingCopy, worktreeId);

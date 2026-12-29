@@ -6,7 +6,7 @@ import { ContextProfileParser } from './ContextProfileParser.js';
 import type { ProfileMap } from './ContextProfileParser.js';
 import type { ListedReferences } from '../adoption/codebaseReference.js';
 import { PROMPT_FILE_RELATIVE_PATH, STATEMENTS_FILE_RELATIVE_PATH, DEFAULT_TARGET_BRANCH, CODEBASE_REFERENCE_VARIABLES } from './constants.js';
-import { getFieldNamesByGroup } from '../schema/projectSchema.js';
+import { DEFAULT_INSTRUCTION, getFieldNamesByGroup } from '../schema/projectSchema.js';
 
 /**
  * Finds the slice's task file(s) on disk under a checkout and renders them for
@@ -224,7 +224,7 @@ export class ContextIntegrator {
       template: project.template || '',
       fileSlice: project.fileSlice || '',
       fileTasks: project.fileTasks || '',
-      instruction: project.instruction || 'implementation',
+      instruction: project.instruction || DEFAULT_INSTRUCTION,
       developmentPhase: project.developmentPhase || 'WARNING: MISSING DEVELOPMENT PHASE',
       workType: project.workType || 'continue',
       dateProject: project.dateProject || new Date().toISOString().split('T')[0],
@@ -253,7 +253,7 @@ export class ContextIntegrator {
     }
 
     // Apply profile-aware filtering if profiles are available
-    this.applyProfileFiltering(enhanced, project.instruction || 'implementation');
+    this.applyProfileFiltering(enhanced, project.instruction || DEFAULT_INSTRUCTION);
 
     return enhanced;
   }
@@ -317,7 +317,7 @@ export class ContextIntegrator {
       template: project.template || 'Unknown Template',
       fileSlice: project.fileSlice || '',
       fileTasks: project.fileTasks || '',
-      instruction: project.instruction || 'implementation',
+      instruction: project.instruction || DEFAULT_INSTRUCTION,
       developmentPhase: project.developmentPhase || 'WARNING: MISSING DEVELOPMENT PHASE',
       workType: project.workType || 'continue',
       dateProject: project.dateProject || new Date().toISOString().split('T')[0],
