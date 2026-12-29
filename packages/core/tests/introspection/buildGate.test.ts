@@ -116,6 +116,16 @@ describe('evaluateBuildGate', () => {
       },
     );
 
+    it('says the instruction caused the refusal, and that changing it is an option', async () => {
+      const t = { ...target(makeRoot(), '4'), instruction: 'implementation' };
+      const result = await evaluateBuildGate(t, makeStubConfig(GATE_ON));
+      expect(result?.message).toContain("Phase 6: Implementation (selected by instruction 'implementation')");
+      expect(result?.hint).toContain('set the instruction to match it');
+      await expect(evaluateBuildGate({ ...t, fileSlice: undefined }, makeStubConfig(GATE_ON))).rejects.toThrow(
+        /selected by instruction 'implementation'.*no slice index/,
+      );
+    });
+
     it.each([undefined, ''])('treats a missing instruction (%j) as the implementation prompt the build falls back to', async (instruction) => {
       const result = await evaluateBuildGate({ ...target(makeRoot(), '4'), instruction }, makeStubConfig(GATE_ON));
       expect(result?.reviewType).toBe('tasks');

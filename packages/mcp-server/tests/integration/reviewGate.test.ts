@@ -37,8 +37,8 @@ afterEach(async () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-function writeDoc(relative: string, frontmatter: string): void {
-  const file = path.join(root, 'project-documents/user', relative);
+function writeDoc(relative: string, frontmatter: string, checkout = root): void {
+  const file = path.join(checkout, 'project-documents/user', relative);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `---\n${frontmatter}\n---\n\n# Doc\n`);
 }
@@ -70,6 +70,31 @@ describe.each(['context_build', 'template_preview'])('%s review gate (squadron #
   it.each(['instruction', 'instructionType'])('refuses a gated prompt chosen by %s alone', async (field) => {
     const { blocked } = await build(tool, { developmentPhase: DESIGN, [field]: 'implementation' });
     expect(blocked).toBe(true);
+  });
+
+  it('uses the slice, phase and reviews of the selected worktree', async () => {
+    const worktreePath = path.join(root, 'wt');
+    fs.cpSync(path.join(FIXTURE_DIR, 'integration-project'), worktreePath, { recursive: true });
+    fs.copyFileSync(path.join(root, '.context-forge.toml'), path.join(worktreePath, '.context-forge.toml'));
+    const registry = path.join(env.tempDir, 'projects.json');
+    const projects = JSON.parse(fs.readFileSync(registry, 'utf-8')) as Record<string, unknown>[];
+    Object.assign(projects[0], {
+      developmentPhase: DESIGN,
+      instruction: DESIGN,
+      worktrees: [
+        { id: 'wt_1', name: 'feature', indexRange: [190, 199], worktreePath, activeSlice: SLICE, developmentPhase: TASKS, instruction: TASKS },
+      ],
+    });
+    fs.writeFileSync(registry, JSON.stringify(projects));
+    const buildWorktree = async (): Promise<boolean> =>
+      (await ctx.client.callTool({ name: tool, arguments: { projectId: PROJECT_ID, worktree: 'wt_1' } })).isError === true;
+
+    // A review in the main checkout does not clear the worktree's gate.
+    const review = 'docType: review\nverdict: PASS\nverdictSource: stated';
+    writeDoc('reviews/191-review.slice.feature.md', review);
+    expect(await buildWorktree()).toBe(true);
+    writeDoc('reviews/191-review.slice.feature.md', review, worktreePath);
+    expect(await buildWorktree()).toBe(false);
   });
 
   it('builds Phase 5 once the design review passes', async () => {

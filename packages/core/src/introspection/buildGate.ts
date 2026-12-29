@@ -64,19 +64,22 @@ export async function evaluateBuildGate(target: BuildGateTarget, config: ConfigM
   if (gate === null) return null;
 
   const { projectPath, developmentPhase, fileSlice } = target;
-  const phases = new Set([
-    developmentPhase ? resolvePhaseValue(developmentPhase) : undefined,
-    await phaseOfInstruction(projectPath, target.instruction || DEFAULT_INSTRUCTION),
-  ]);
+  const instruction = target.instruction || DEFAULT_INSTRUCTION;
+  const projectPhase = developmentPhase ? resolvePhaseValue(developmentPhase) : undefined;
+  const phases = new Set([projectPhase, await phaseOfInstruction(projectPath, instruction)]);
 
   for (const phase of phases) {
     const boundary = phase ? PHASE_BOUNDARY.get(phase) : undefined;
     if (!boundary) continue;
 
+    // The caller may never have named this phase, so say where it came from.
+    const fromInstruction = phase !== projectPhase;
+    const label = fromInstruction ? `${phase} (selected by instruction '${instruction}')` : phase;
+
     const index = extractSliceIndex(fileSlice ? basename(fileSlice) : undefined);
     if (index === null) {
       throw new Error(
-        `Cannot check the review gate for ${phase}: no slice index in slice '${fileSlice ?? ''}'. Set the slice to a file name starting with its index.`,
+        `Cannot check the review gate for ${label}: no slice index in slice '${fileSlice ?? ''}'. Set the slice to a file name starting with its index.`,
       );
     }
 
@@ -84,8 +87,10 @@ export async function evaluateBuildGate(target: BuildGateTarget, config: ConfigM
     if (isBlockingGate(result)) {
       return {
         ...result,
-        message: `Cannot build ${phase}: ${result.rationale}`,
-        hint: `Run the ${result.reviewType} review first. Only the Project Manager can waive it.`,
+        message: `Cannot build ${label}: ${result.rationale}`,
+        hint:
+          `Run the ${result.reviewType} review first. Only the Project Manager can waive it.` +
+          (fromInstruction ? ' If you meant to build another phase, set the instruction to match it.' : ''),
       };
     }
   }

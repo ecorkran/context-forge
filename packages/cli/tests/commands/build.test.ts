@@ -7,6 +7,7 @@ const mockGetById = vi.fn();
 const mockGenerateContextFromProject = vi.fn();
 const mockCheckGuideMinimum = vi.fn();
 const mockEvaluateBuildGate = vi.fn();
+const mockEnsureCheckout = vi.fn();
 
 vi.mock('@context-forge/core/node', () => ({
   FileProjectStore: vi.fn().mockImplementation(() => ({
@@ -16,7 +17,7 @@ vi.mock('@context-forge/core/node', () => ({
   // build/prompt call ensureGuideReady() before reading guide content, so the
   // helper's GuideManager and ConfigManager must exist on the mock.
   GuideManager: vi.fn().mockImplementation(() => ({
-    ensureCheckout: vi.fn().mockResolvedValue({ action: 'none' }),
+    ensureCheckout: mockEnsureCheckout,
   })),
 
   checkGuideMinimum: (...args: unknown[]) => mockCheckGuideMinimum(...args),
@@ -55,6 +56,7 @@ describe('cf build', () => {
     mockGetAll.mockResolvedValue([sampleProject]);
     mockCheckGuideMinimum.mockResolvedValue(null);
     mockEvaluateBuildGate.mockResolvedValue(null);
+    mockEnsureCheckout.mockResolvedValue({ action: 'none' });
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -298,6 +300,11 @@ describe('cf build', () => {
         }),
         expect.anything(),
       );
+    });
+
+    it('readies the guide before the gate, which may read it', async () => {
+      await createProgram().parseAsync(['node', 'cf', 'build', '--project', 'proj_001', '--phase', '5']);
+      expect(mockEnsureCheckout.mock.invocationCallOrder[0]).toBeLessThan(mockEvaluateBuildGate.mock.invocationCallOrder[0]);
     });
 
     it('refuses to build and generates no prompt when the gate blocks', async () => {
