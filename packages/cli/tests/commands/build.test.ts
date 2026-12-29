@@ -7,6 +7,7 @@ const mockGetById = vi.fn();
 const mockGenerateContextFromProject = vi.fn();
 const mockCheckGuideMinimum = vi.fn();
 const mockEvaluateBuildGate = vi.fn();
+const mockEnsureCheckout = vi.fn();
 
 vi.mock('@context-forge/core/node', () => ({
   FileProjectStore: vi.fn().mockImplementation(() => ({
@@ -16,10 +17,11 @@ vi.mock('@context-forge/core/node', () => ({
   // build/prompt call ensureGuideReady() before reading guide content, so the
   // helper's GuideManager and ConfigManager must exist on the mock.
   GuideManager: vi.fn().mockImplementation(() => ({
-    ensureCheckout: vi.fn().mockResolvedValue({ action: 'none' }),
+    ensureCheckout: mockEnsureCheckout,
   })),
 
   checkGuideMinimum: (...args: unknown[]) => mockCheckGuideMinimum(...args),
+  REVIEW_GATE_BLOCKED: 'REVIEW_GATE_BLOCKED',
   evaluateBuildGate: (...args: unknown[]) => mockEvaluateBuildGate(...args),
   createContextPipeline: vi.fn().mockImplementation(() => ({
     integrator: { generateContextFromProject: mockGenerateContextFromProject },
@@ -54,6 +56,7 @@ describe('cf build', () => {
     mockGetAll.mockResolvedValue([sampleProject]);
     mockCheckGuideMinimum.mockResolvedValue(null);
     mockEvaluateBuildGate.mockResolvedValue(null);
+    mockEnsureCheckout.mockResolvedValue({ action: 'none' });
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -277,6 +280,8 @@ describe('cf build', () => {
       status: 'pending-review',
       reviewType: 'slice',
       rationale: 'Slice 100 requires a slice review before proceeding — no review artifact found.',
+      message: 'Cannot build Phase 5: Task Breakdown: Slice 100 requires a slice review before proceeding — no review artifact found.',
+      hint: 'Run the slice review first. Only the Project Manager can waive it.',
     };
 
     beforeEach(() => {
@@ -286,7 +291,20 @@ describe('cf build', () => {
 
     it('checks the gate with the overridden phase and slice', async () => {
       await createProgram().parseAsync(['node', 'cf', 'build', '--project', 'proj_001', '--phase', '5', '--slice', '191-slice.x']);
-      expect(mockEvaluateBuildGate).toHaveBeenCalledWith('/tmp/test', 'Phase 5: Task Breakdown', '191-slice.x', expect.anything());
+      expect(mockEvaluateBuildGate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          projectPath: '/tmp/test',
+          developmentPhase: 'Phase 5: Task Breakdown',
+          instruction: 'Phase 5: Task Breakdown',
+          fileSlice: '191-slice.x',
+        }),
+        expect.anything(),
+      );
+    });
+
+    it('readies the guide before the gate, which may read it', async () => {
+      await createProgram().parseAsync(['node', 'cf', 'build', '--project', 'proj_001', '--phase', '5']);
+      expect(mockEnsureCheckout.mock.invocationCallOrder[0]).toBeLessThan(mockEvaluateBuildGate.mock.invocationCallOrder[0]);
     });
 
     it('refuses to build and generates no prompt when the gate blocks', async () => {
