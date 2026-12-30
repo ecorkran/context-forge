@@ -344,7 +344,7 @@ export async function evaluateReviewGate(
   const exemption = evaluateExemption(boundary, gate, gatedArtifactFrontmatter?.data ?? null);
   if (exemption !== null) return exemption;
 
-  const { paths: reviewPaths, missingParts, taskFileCount } = await selectReviews(projectPath, boundary, docs);
+  const { paths: reviewPaths, missingParts, taskFileCount } = selectReviews(boundary, docs);
   if (missingParts.length > 0) {
     const parts = `part${missingParts.length > 1 ? 's' : ''} ${missingParts.join(', ')}`;
     const files = missingParts.map((part) => `${index}-review.${reviewType}.*.part-${part}.md`).join(', ');
