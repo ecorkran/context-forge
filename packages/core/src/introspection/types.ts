@@ -105,6 +105,8 @@ export interface DocumentDetectionResult {
   review: string | null;
   /** Split-review parts (`*.part-N.md`) in numeric part order; empty when the review is unsplit (#106). */
   reviewParts: string[];
+  /** The newest review that is not a part; null when there is none. */
+  wholeReview: string | null;
 }
 
 // --- ProjectModel types (for buildModel output, matching parse.py) ---

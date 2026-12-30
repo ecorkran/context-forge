@@ -86,6 +86,17 @@ A `PASS` is **weak** when `verdictSource` is `derived`, when `recoveryTurn` is `
 
 Split reviews (`*.part-N.md`) are judged part by part, so one derived part can block even when the other parts' PASS verdicts were stated.
 
+### Split tasks reviews
+
+A slice with several task files gets one tasks review per file, `part-1` to `part-N` in the order of the files. A single task file gets one review with no suffix. The `tasks` gate compares the reviews with the slice's current task files:
+
+| Task files | Reviews that count |
+|---|---|
+| One | The unsuffixed review. Old parts are ignored. |
+| N | Parts 1 to N. A missing part is `pending-review`, and the message names it. Higher parts are ignored. |
+
+If the breakdown was split or merged after its review, and no review of the new shape exists, the old review still decides. Run the tasks review again to replace it.
+
 **Absent vs. present matters:**
 - No review artifact exists at all → **`pending-review`**.
 - A review artifact exists but its verdict doesn't clear the threshold → **`review-failed`**.

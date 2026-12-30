@@ -53,7 +53,7 @@ function matchFiles(files: string[], idx: string, suffix: string, dir: string): 
  * an absent field is not proof of the wrong type) — only an explicit,
  * differing docType is grounds for exclusion.
  */
-async function filterByDocType(
+export async function filterByDocType(
   projectPath: string,
   relativePaths: string[],
   docType: string,
@@ -70,7 +70,7 @@ async function filterByDocType(
 }
 
 /** Part number from a `*.part-N.md` filename, or null when the file is not a split-review part. */
-function partNumber(path: string): number | null {
+export function partNumber(path: string): number | null {
   const match = /\.part-(\d+)\.md$/.exec(path);
   return match ? Number(match[1]) : null;
 }
@@ -136,6 +136,7 @@ export async function detectDocuments(
   // Lexicographic order would put part-10 before part-2.
   let review: string | null = null;
   let reviewParts: string[] = [];
+  let wholeReview: string | null = null;
   if (reviewType !== undefined && reviewType !== '') {
     const reviewMatches = matchFiles(
       reviewFiles,
@@ -149,8 +150,9 @@ export async function detectDocuments(
       .filter((entry): entry is { path: string; part: number } => entry.part !== null)
       .sort((a, b) => a.part - b.part)
       .map((entry) => entry.path);
-    review = reviewParts.at(-1) ?? typed.at(-1) ?? null;
+    wholeReview = typed.filter((path) => partNumber(path) === null).at(-1) ?? null;
+    review = reviewParts.at(-1) ?? wholeReview;
   }
 
-  return { sliceDesign, taskFile, architecture, slicePlan, review, reviewParts };
+  return { sliceDesign, taskFile, architecture, slicePlan, review, reviewParts, wholeReview };
 }

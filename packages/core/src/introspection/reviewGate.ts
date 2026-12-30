@@ -3,6 +3,7 @@ import type { ConfigManager } from '../config/ConfigManager.js';
 import { detectDocuments } from './parsers/documentDetector.js';
 import { parseFrontmatter } from './parsers/frontmatterParser.js';
 import { classifyEvidence, describeWeakEvidence } from './reviewProvenance.js';
+import { selectReviews } from './reviewSelection.js';
 import type { SlicePlanEntry } from './types.js';
 
 /** Frontmatter verdict vocabulary (uppercase, untrusted external data) */
@@ -179,7 +180,7 @@ export interface GateEvaluation {
   reviewType: string;
   rationale: string;
   /** Relative path (from projectPath) to the review artifact, when one was found.
-   *  Absent for pending-review (no artifact exists yet). Lets callers point a
+   *  Absent for pending-review (the owed artifact does not exist). Lets callers point a
    *  finding's location at the artifact without a second detectDocuments call. */
   artifactPath?: string;
 }
@@ -315,7 +316,7 @@ function withArticle(word: string): string {
  * Composite gate evaluation for one boundary of one slice/arch index.
  * Returns null only when gating is off. Otherwise one of:
  * - exempt: grandfathered or review: none — no review consulted
- * - pending-review: no review artifact exists
+ * - pending-review: no review artifact exists, or a split tasks review lacks a part
  * - review-failed: a review part's verdict does not clear the threshold
  * - clears: every review part clears
  * Pure I/O over the pure helpers; both WorkflowNavigator and ConsistencyChecker call this.
@@ -343,7 +344,17 @@ export async function evaluateReviewGate(
   const exemption = evaluateExemption(boundary, gate, gatedArtifactFrontmatter?.data ?? null);
   if (exemption !== null) return exemption;
 
-  if (docs.review === null) {
+  const { paths: reviewPaths, missingParts, taskFileCount } = await selectReviews(projectPath, boundary, docs);
+  if (missingParts.length > 0) {
+    const parts = `part${missingParts.length > 1 ? 's' : ''} ${missingParts.join(', ')}`;
+    const files = missingParts.map((part) => `${index}-review.${reviewType}.*.part-${part}.md`).join(', ');
+    return {
+      status: 'pending-review',
+      reviewType,
+      rationale: `Slice ${index} has ${taskFileCount} task files but no ${reviewType} review for ${parts}. Add ${files} under the reviews folder.`,
+    };
+  }
+  if (reviewPaths.length === 0) {
     return {
       status: 'pending-review',
       reviewType,
@@ -356,7 +367,6 @@ export async function evaluateReviewGate(
   // Provenance is classified per part (TD-4): a weak PASS is evaluated as the
   // weakPassAs stand-in; CONCERNS/FAIL/UNKNOWN ignore provenance.
   const threshold = gate.thresholdFor(boundary);
-  const reviewPaths = docs.reviewParts.length > 0 ? docs.reviewParts : [docs.review];
   const weakParts: WeakPart[] = [];
   const acceptedParts: AcceptedPart[] = [];
   for (const reviewPath of reviewPaths) {
