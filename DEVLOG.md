@@ -2,7 +2,7 @@
 docType: devlog
 project: context-forge
 dateCreated: 20260131
-dateUpdated: 20261229
+dateUpdated: 20261230
 ---
 
 # Development Log
@@ -13,6 +13,14 @@ Format: `## YYYY-MM-DD` followed by brief notes (1-3 lines per session).
 Tags noted as `Tags: @scope/pkg@version` when versions are bumped.
 
 ---
+
+## 20261230
+
+### Release 0.19.39
+
+- **Contents:** the tasks review gate matches split reviews to the slice's current task files, counted as `cf list tasks` counts them (squadron #351 and #365, PRs #161 and #162).
+
+Tags: @context-forge/core@0.19.39, @context-forge/cli@0.19.39, @context-forge/mcp@0.19.39, @context-forge/context-forge@0.19.39
 
 ## 20261229
 

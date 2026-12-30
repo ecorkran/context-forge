@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.39] - 20261230
+
 ### Fixed
 - The tasks review gate compares split reviews (`part-1` to `part-N`) with the slice's current task files. It blocks and names a missing part, and ignores parts or an unsuffixed review left over from an earlier split (squadron #351, #365).
 
