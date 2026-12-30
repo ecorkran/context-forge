@@ -284,12 +284,6 @@ describe('evaluateReviewGate', () => {
       expect((await evaluate(makeSlice(1, [['whole', 'FAIL'], [1, 'PASS'], [2, 'PASS']])))?.status).toBe('review-failed');
     });
 
-    it('does not count another document that shares the task file prefix', async () => {
-      const root = makeSlice(2, [[1, 'PASS'], [2, 'PASS']]);
-      writeFileSync(join(root, 'project-documents', 'user', 'tasks', '950-tasks.big.response.md'), '---\ndocType: review-response\n---\n');
-      expect((await evaluate(root))?.status).toBe('clears');
-    });
-
     it('lets a review from before a split or merge stand when it is the only one', async () => {
       expect((await evaluate(makeSlice(2, [['whole', 'PASS']])))?.status).toBe('clears');
       expect((await evaluate(makeSlice(2, [['whole', 'FAIL']])))?.status).toBe('review-failed');

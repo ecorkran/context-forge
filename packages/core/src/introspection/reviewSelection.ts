@@ -1,4 +1,4 @@
-import { filterByDocType, partNumber } from './parsers/documentDetector.js';
+import { partNumber } from './parsers/documentDetector.js';
 import type { Boundary } from './reviewGate.js';
 import type { DocumentDetectionResult } from './types.js';
 
@@ -6,7 +6,7 @@ import type { DocumentDetectionResult } from './types.js';
 export interface ReviewSelection {
   paths: string[];
   missingParts: number[];
-  /** The slice's task files, not counting other documents that share their file name prefix. */
+  /** Must equal the number of files `cf list tasks` gives for the slice: squadron numbers its parts from that list. */
   taskFileCount: number;
 }
 
@@ -19,14 +19,10 @@ export interface ReviewSelection {
  * A review of the other shape (written before the breakdown was split or merged) decides
  * only when no review of the current shape exists, so finished slices keep their reviews.
  */
-export async function selectReviews(
-  projectPath: string,
-  boundary: Boundary,
-  docs: DocumentDetectionResult,
-): Promise<ReviewSelection> {
+export function selectReviews(boundary: Boundary, docs: DocumentDetectionResult): ReviewSelection {
   const { reviewParts, wholeReview } = docs;
   const whole = wholeReview === null ? [] : [wholeReview];
-  const taskFileCount = (await filterByDocType(projectPath, docs.taskFile ?? [], 'tasks')).length;
+  const taskFileCount = docs.taskFile?.length ?? 0;
 
   if (boundary !== 'preImplementation' || taskFileCount === 0) {
     return { paths: reviewParts.length > 0 ? reviewParts : whole, missingParts: [], taskFileCount };
